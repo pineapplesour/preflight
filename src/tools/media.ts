@@ -85,6 +85,12 @@ export function isoDurationToSec(iso: string): number | null {
 export async function probeVideo(url: string, fetchPage: PageFetch): Promise<VideoFacts> {
   const { provider, id } = parseVideoUrl(url);
   const facts: VideoFacts = { url, provider, id, reachable: false, status: 0, title: null, author: null, durationSec: null, note: null };
+  // A YouTube link without a video id (a channel, @handle or playlist page) embeds as a broken player.
+  if (provider === "other" && /youtu\.?be/i.test(url)) {
+    facts.provider = "youtube";
+    facts.note = /\/@|\/channel\/|\/c\//.test(url) ? "the link points to a YouTube channel, not a video" : "the link is not a YouTube video URL";
+    return facts;
+  }
   if (provider === "youtube" && id) {
     const watch = `https://www.youtube.com/watch?v=${id}`;
     const o = await fetchText(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, { timeoutMs: 6000 });

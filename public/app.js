@@ -175,7 +175,8 @@ function renderSummary() {
   if (s.mustFail) (cls = "bad"), (head = `${s.mustFail} must-fix item${s.mustFail > 1 ? "s" : ""} before you submit`), (sub = "These break a requirement the rules call mandatory.");
   else if (s.fail) (cls = "bad"), (head = `${s.fail} item${s.fail > 1 ? "s" : ""} will likely be flagged`), (sub = "Fix the failed items below.");
   else if (s.warn || s.unknown) (cls = "mid"), (head = "No blockers found"), (sub = `${s.warn + s.unknown} item(s) are worth a second look.`);
-  if (!Object.keys(state.checks).length) (cls = "mid"), (head = "No rules to check against"), (sub = "Add a hackathon URL or paste the rules text.");
+  if (!Object.keys(state.checks).length)
+    (cls = "mid"), (head = "No rules to check against"), (sub = state.rules ? "The event's pages list no submission requirements. Baseline checks are below; paste the rules if they live elsewhere." : "Add a hackathon URL or paste the rules text.");
   el.className = `card summary ${cls}`;
   const tile = (n, label, k) => `<div class="tile t-${k}"><b>${n}</b><span>${label}</span></div>`;
   el.innerHTML = `<div><h2>${esc(head)}</h2><p>${esc(sub)}${state.replayed ? " (replayed from a run in the last 15 minutes)" : ""}</p></div>

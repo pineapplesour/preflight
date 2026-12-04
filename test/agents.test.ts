@@ -25,9 +25,9 @@ describe("rules agent post-processing", () => {
     const raw = parseExtraction({ requirements: [{ text: "team", quote: "Teams of up to 4 members.", level: "must", topic: "team_size", max_members: 5 }], rubric: [] });
     expect(groundExtraction(raw, sources).requirements[0].params).toBeUndefined();
   });
-  it("coerces unknown topics to other and rejects an empty list", () => {
+  it("coerces unknown topics to other and accepts a page with no rules", () => {
     expect(parseExtraction({ requirements: [{ text: "t", quote: "q", level: "must", topic: "nonsense" }], rubric: [] }).requirements[0].topic).toBe("other");
-    expect(() => parseExtraction({ requirements: [], rubric: [] })).toThrow(/empty/);
+    expect(parseExtraction({ requirements: [], rubric: [] }).requirements).toEqual([]);
   });
   it("keyword fallback still produces grounded, parameterised items", () => {
     const k = keywordRequirements(sources);

@@ -37,6 +37,7 @@ describe("parsers", () => {
     expect(parseVideoUrl("https://www.youtube.com/shorts/wNeDblg3z_A")).toEqual({ provider: "youtube", id: "wNeDblg3z_A" });
     expect(parseVideoUrl("https://vimeo.com/123456")).toEqual({ provider: "vimeo", id: "123456" });
     expect(isoDurationToSec("PT2M5S")).toBe(125);
+    expect(parseVideoUrl("https://www.youtube.com/embed/@somechannel?enablejsapi=1").id).toBeNull();
   });
 });
 
@@ -54,5 +55,16 @@ describe("input validation and summary", () => {
       new Set(["R1"]),
     );
     expect(s).toMatchObject({ fail: 2, pass: 1, mustFail: 1, ready: false });
+  });
+});
+
+describe("video probe", () => {
+  it("rejects a YouTube channel link without any network call", async () => {
+    const { probeVideo } = await import("../src/tools/media");
+    const v = await probeVideo("https://www.youtube.com/embed/@somechannel?enablejsapi=1", async () => {
+      throw new Error("should not fetch");
+    });
+    expect(v.reachable).toBe(false);
+    expect(v.note).toMatch(/channel, not a video/);
   });
 });

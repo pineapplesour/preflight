@@ -125,7 +125,6 @@ export function parseExtraction(raw: unknown): RawExtraction {
       quote: str(x.quote ?? "", `rubric[${i}].quote`, { max: 600, allowEmpty: true }),
     };
   });
-  if (!reqs.length) throw new Error("requirements is empty; the page must state at least one submission requirement");
   return { requirements: reqs, rubric };
 }
 
@@ -286,7 +285,8 @@ export async function runRulesAgent(
       log,
     );
     const grounded = groundExtraction(value, sources);
-    if (!grounded.requirements.length) throw new LlmUnavailable("exhausted", "every extracted requirement failed grounding");
+    // Some events (in-person hackathons) publish no submission rules at all; that is a valid, empty answer.
+    if (!grounded.requirements.length && value.requirements.length) throw new LlmUnavailable("exhausted", "every extracted requirement failed grounding");
     return { ...base, ...grounded, model };
   } catch (e) {
     if (!(e instanceof LlmUnavailable)) throw e;
