@@ -5,7 +5,8 @@
 import type { Env } from "./env";
 import type { LlmCallRecord } from "./types";
 
-export const DEFAULT_CHAIN = ["@cf/openai/gpt-oss-120b", "@cf/qwen/qwen3.8-27b", "@cf/meta/llama-4-scout-17b-16e-instruct"];
+// Ordered by quality, then by cost: the fallbacks are 3-20x cheaper per token on the free quota.
+export const DEFAULT_CHAIN = ["@cf/openai/gpt-oss-120b", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-4-scout-17b-16e-instruct"];
 
 export type LlmFailureKind = "quota" | "exhausted";
 

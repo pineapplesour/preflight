@@ -53,7 +53,7 @@ flowchart TD
 | Stage | File | On failure |
 | --- | --- | --- |
 | Orchestrator, input validation, streaming | `src/orchestrator.ts`, `functions/api/audit.ts` | each stage reports `error` and the run continues |
-| Model calls | `src/core/llm.ts` | timeout, one JSON repair turn, then the next model in `gpt-oss-120b → qwen3.8-27b → llama-4-scout` |
+| Model calls | `src/core/llm.ts` | timeout, one JSON repair turn, then the next model in `gpt-oss-120b → gpt-oss-20b → llama-4-scout` |
 | Rules agent | `src/agents/rules.ts` | keyword extractor (still quote-grounded), or pasted rules text |
 | Repo collector | `src/tools/github.ts` | `raw.githubusercontent.com` fallback on rate limit |
 | Site / video probes | `src/tools/media.ts` | verdict `unknown` with the reason |
@@ -73,7 +73,7 @@ More detail, including the stage contracts and security notes: [architecture pag
 
 ### Cost and limits
 
-Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three model calls (about 9k tokens). To stay inside the daily quota:
+Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three model calls (about 9k tokens, roughly 300 of the 10,000 free daily "neurons"), so the free tier covers about 30 fresh audits a day. To stay inside the daily quota:
 
 - rules are cached per event for 6 hours, repository facts for 10 minutes (Workers KV);
 - identical audits within 15 minutes replay the stored report;
@@ -127,7 +127,7 @@ test/               vitest, with saved Devpost pages as fixtures
 
 Built during the Zyrelyx Global AI Hackathon (Dec 1-7, 2026). All code in this repository was written for this event.
 
-- Models: OpenAI `gpt-oss-120b`, Qwen `qwen3.8-27b`, Meta `llama-4-scout-17b-16e-instruct`, served by Cloudflare Workers AI
+- Models: OpenAI `gpt-oss-120b` and `gpt-oss-20b`, Meta `llama-4-scout-17b-16e-instruct`, served by Cloudflare Workers AI
 - Platform: Cloudflare Pages Functions, Workers KV, Cloudflare Tunnel (relay)
 - Dev tools: TypeScript, Vitest, Wrangler
 - Font: Pretendard (SIL Open Font License), loaded from jsDelivr

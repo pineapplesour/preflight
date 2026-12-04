@@ -1,12 +1,14 @@
 import { esc, safeUrl, streamAudit } from "./client.js";
 
 const $ = (s) => document.querySelector(s);
+let limit = null;
 const CONCURRENCY = 2;
-const MAX_PROJECTS = 40;
+const MAX_PROJECTS = 12; // the shared free model quota is small; screen in batches
 
 $("#sexample").onclick = () => {
-  $("#sform").elements.hackathonUrl.value = "https://cognizant-agenticweb.devpost.com/";
+  $("#sform").elements.hackathonUrl.value = "https://treehacks-2025.devpost.com/";
   $("#sform").elements.projects.value = "";
+  limit = 6;
   $("#sform").requestSubmit();
 };
 
@@ -39,7 +41,8 @@ $("#sform").addEventListener("submit", async (e) => {
       urls = j.projects;
       if (!urls.length) throw new Error("The gallery is empty or hidden until judging starts. Paste project URLs instead.");
     }
-    urls = [...new Set(urls)].slice(0, MAX_PROJECTS);
+    urls = [...new Set(urls)].slice(0, limit ?? MAX_PROJECTS);
+    limit = null;
     const rows = urls.map((url) => ({ url }));
     const draw = () => {
       $("#srows").innerHTML = rows.map(rowHtml).join("");

@@ -5,7 +5,7 @@ export interface Env {
   PREFLIGHT_KV?: KVNamespace;
   /** Optional read-only token, raises the GitHub API limit from 60 to 5000/h. */
   GITHUB_TOKEN?: string;
-  /** Comma-separated model chain override, e.g. "@cf/openai/gpt-oss-120b,@cf/qwen/qwen3.8-27b". */
+  /** Comma-separated model chain override, e.g. "@cf/openai/gpt-oss-120b,@cf/openai/gpt-oss-20b". */
   MODEL_CHAIN?: string;
   /** Allowlisted fetch relay for hosts that block Workers egress (secret, not in the repo). */
   RELAY_URL?: string;
