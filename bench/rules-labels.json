@@ -1,0 +1,56 @@
+{
+  "_about": "Hand-labelled submission requirements for three real Devpost hackathons. Each label is a phrase copied from the event's own pages; an extracted requirement matches a label when at least 70% of the label's words appear, in order-insensitive form, inside the requirement's grounded quote. Eligibility, prizes and legal terms are out of scope; only what a submission must contain or satisfy.",
+  "events": [
+    {
+      "url": "https://zyrelyx-global-ai-hackathon.devpost.com/",
+      "rubric": { "Technical Architecture & Engineering Depth": 35, "Innovation & Originality": 25, "Real-World Utility & Scalability": 25, "Execution & Demo Clarity": 15 },
+      "labels": [
+        "must be developed during the Dec 1 - Dec 7, 2026 sprint window",
+        "all third-party components and external code are properly credited and disclosed",
+        "compete individually or in teams of up to 4 members",
+        "all team members must be registered on the Devpost submission",
+        "deploy a working build",
+        "record a technical walkthrough",
+        "publish their complete submission on Devpost"
+      ]
+    },
+    {
+      "url": "https://cognizant-agenticweb.devpost.com/",
+      "labels": [
+        "Provide the URL to your (public) open agentic web site",
+        "a publicly accessible conforming .json file that describes an agent network",
+        "a runtime file that can run the agent network in the browser",
+        "an interface that allows users or agents to interact with the agent network",
+        "the agent network should be able to interact with the website",
+        "Include a text description that should explain the features and functionality",
+        "Include a video of you demonstrating your Project in a browser",
+        "should be less than two (2) minutes",
+        "should include footage that shows the Project running in a web browser",
+        "must include the Entrant explaining the Project (not AI generated)",
+        "must be uploaded to and made publicly visible on YouTube",
+        "must not include third party trademarks, or copyrighted music",
+        "Provide one or more screenshots of your website",
+        "Provide the email on your Otari account",
+        "include a problem you faced when using Otari"
+      ]
+    },
+    {
+      "url": "https://nebiusglobalaihackathon.devpost.com/",
+      "labels": [
+        "All submissions must run on either Nebius Token Factory or Nebius AI Cloud",
+        "use at least one NVIDIA open source model",
+        "Pick the track that is the best fit for your project",
+        "Tell us what you created, why you created it, and how it works",
+        "Provide a URL to a working demo, hosted application, or test build",
+        "Upload a 3-minute or shorter public YouTube video showing your project working",
+        "Submit a publicly accessible code repository URL",
+        "The repository must include an open source license",
+        "Include a README with setup instructions",
+        "highlight how you've used NVIDIA Nemotron or other NVIDIA open source models",
+        "Feedback on Nebius Token Factory, AI Cloud, and any NVIDIA tools",
+        "include a written explanation of what was significantly updated during the Submission Period",
+        "at least one minute of footage showing the physical hardware/robot actually operating"
+      ]
+    }
+  ]
+}
