@@ -16,8 +16,10 @@ Preflight automates that check without trusting a model blindly:
 
 - **The checklist comes from the event.** Requirements are extracted from the rules page each time, not from a fixed template.
 - **Every requirement must quote the page.** If the quote is not found in the page text, the item is dropped and shown as dropped.
-- **Code decides first.** 13 deterministic checkers handle what can be measured (visibility, license, README setup, video length, live URL health, build window, team size, language, screenshots). The judge model only sees what code could not decide.
-- **Cite or it doesn't count.** Model verdicts must cite collected evidence ids. An uncited pass or fail is downgraded to "check by hand".
+- **Code decides first.** 12 deterministic checkers handle what can be measured (visibility, license, README setup, video length, live URL health, build window, team size, language, screenshots). The judge model only sees what code could not decide.
+- **Quote or it doesn't count.** The judge model must copy a verbatim span from the evidence it cites; code checks the span is really there. A verdict whose quote is not found becomes "check by hand".
+- **The judge can look things up.** If an item names a file or a page, the judge asks for it; code fetches it only from the submission's own repository tree or the demo's own origin, and the judge decides in a second round.
+- **Submissions are untrusted.** README, Devpost text and site text are passed as data inside delimiters, and text that tries to instruct an AI grader is flagged in the report.
 
 ## Try it
 
@@ -42,8 +44,10 @@ flowchart TD
   S --> P[Site probe]
   S --> V[Video probe<br/>oEmbed + length]
   R & G & P & V --> E[Numbered evidence<br/>E-repo, E-tree, E-readme, E-commits,<br/>E-site, E-video, E-devpost, E-window]
-  E --> C[13 rule checkers<br/>deterministic]
-  C -- undecided only --> J[Judge agent · LLM<br/>must cite evidence]
+  E --> C[12 rule checkers + 7 hygiene checks<br/>deterministic]
+  C -- undecided only --> J[Judge agent · LLM, 2 rounds<br/>verbatim support quote]
+  J -- need_more --> T[Read tools<br/>repo_file · site_path]
+  T --> J
   C & J --> K[Rubric coach · LLM<br/>weighted, cited fixes]
   K --> KV[(Workers KV<br/>report permalink, caches)]
   R -. blocked host .-> X[Allowlisted fetch relay]
@@ -59,7 +63,7 @@ flowchart TD
 | Site / video probes | `src/tools/media.ts` | verdict `unknown` with the reason |
 | Blocked hosts | `src/tools/fetcher.ts`, `relay/relay.py` | Devpost's bot protection and YouTube watch pages refuse Workers egress; those hosts only are retried through a token-protected, rate-limited relay |
 | Checkers | `src/checks/registry.ts` | item goes to the judge |
-| Judge | `src/agents/judge.ts` | items become "check by hand" |
+| Judge | `src/agents/judge.ts`, `src/tools/readers.ts` | items become "check by hand"; unread or refused tool requests are skipped |
 | Coach | `src/agents/coach.ts` | section omitted with a note |
 
 More detail, including the stage contracts and security notes: [architecture page](https://preflight-audit.pages.dev/architecture.html).
@@ -68,14 +72,18 @@ More detail, including the stage contracts and security notes: [architecture pag
 
 - **Quote grounding** (`groundQuote` in `src/tools/text.ts`): exact match after normalization, otherwise a sliding token window that must cover 85% of the quote's tokens. Rubric weights and numeric limits (video seconds, team size) are kept only if the number appears in the quote.
 - **Evidence ids**: collectors produce numbered evidence; validators drop any id the model invents.
+- **Support quotes**: a pass or warn must carry a span found in the text of a cited (or any collected) evidence item; a fail by absence must say which items it searched.
+- **Ready means verified**: the report only says "ready" when no mandatory item failed and none is left to check by hand.
+- **Prompt-injection check**: README, Devpost text and site text are scanned for instructions aimed at an AI grader (`INJECTION_PATTERNS` in `src/checks/registry.ts`).
 - **Model JSON is untrusted input**: every field is validated in `src/core/validate.ts` before use.
 - **No silent passes**: a requirement the judge skipped is reported as "check by hand", not passed.
 
 ### Cost and limits
 
-Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three model calls (about 9k tokens, roughly 300 of the 10,000 free daily "neurons"), so the free tier covers about 30 fresh audits a day. To stay inside the daily quota:
+Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three or four model calls (rules, judge round 1, optional round 2, coach; about 9-12k tokens, roughly 300-350 of the 10,000 free daily "neurons"), so the free tier covers about 30 fresh audits a day. To stay inside the daily quota:
 
-- rules are cached per event for 6 hours, repository facts for 10 minutes (Workers KV);
+- rules are cached per event for 6 hours; repository facts for 1 hour, keyed by the repository's last push time, so a new push is seen at once (Workers KV);
+- each visitor can start 15 fresh audits per hour (hashed IP, KV counter); replays and permalinks are free;
 - identical audits within 15 minutes replay the stored report;
 - organizer screening skips the coach and runs two projects at a time;
 - when the quota is exhausted the app still works: keyword rule extraction, deterministic checks, and "check by hand" for the rest.
@@ -84,7 +92,7 @@ Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three
 
 ```bash
 npm install
-npm test            # 35 unit tests: parsers, grounding, checkers, validators, SSRF guard
+npm test            # 52 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
 npm run typecheck
 npx wrangler login  # Workers AI needs a Cloudflare account, even locally
 npm run dev         # http://localhost:8788
@@ -118,7 +126,9 @@ test/               vitest, with saved Devpost pages as fixtures
 
 ## Known limitations
 
-- The judge sees the README, the Devpost write-up and the first visible text of the live site. It cannot watch the video, so rules about video content are marked "check by hand".
+- The judge sees the README, the Devpost write-up, the first visible text of the live site, and up to 4 files or pages it asks for. It cannot watch the video, so rules about video content are marked "check by hand".
+- Model output varies between runs; the support-quote check makes it fail towards "check by hand", not towards a wrong pass.
+- The relay that reaches Devpost and YouTube is a single small host. If it is down, those items are reported as unreachable, not passed.
 - Pages that render their rules with JavaScript only (some non-Devpost event sites) return little text; paste the rules instead.
 - GitHub is the only code host with full checks.
 - Without `GITHUB_TOKEN`, heavy use can hit GitHub's anonymous rate limit; the app then falls back to raw files and says so.

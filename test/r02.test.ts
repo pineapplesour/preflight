@@ -105,3 +105,16 @@ describe("site_path arguments", () => {
     }
   });
 });
+
+import { parseJudge } from "../src/agents/judge";
+describe("elided support", () => {
+  const ev = [{ id: "E-devpost", kind: "devpost" as const, label: "Devpost", detail: "page", text: "Agents: the network is written in HOCON and built into the portable .network.json with the agentify compiler. The runtime file runs unchanged in the browser." }];
+  it("accepts a quote elided with ... when every piece is in one item", () => {
+    const r = parseJudge({ results: [{ id: "R3", verdict: "pass", reason: "ok", evidence: ["E-devpost"], support: "Agents: the network is written in HOCON ... The runtime file runs unchanged in the browser." }] }, new Set(["R3"]), ev);
+    expect(r.results[0].verdict).toBe("pass");
+  });
+  it("still rejects an elided quote with an invented piece", () => {
+    const r = parseJudge({ results: [{ id: "R3", verdict: "pass", reason: "ok", evidence: ["E-devpost"], support: "Agents: the network is written in HOCON ... and every agent is formally verified by Coq." }] }, new Set(["R3"]), ev);
+    expect(r.results[0].verdict).toBe("manual");
+  });
+});

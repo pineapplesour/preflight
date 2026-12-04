@@ -106,7 +106,9 @@ export function parseJudge(raw: unknown, reqIds: Set<string>, ev: JudgeEvidence[
       // The support span must be in the text of something the verdict cites.
       // Cited items are tried first; a span found in another item is accepted and that item is cited.
       const order = [...evidence, ...ev.map((e) => e.id).filter((e) => !evidence.includes(e))];
-      const where = support.length >= 12 ? order.find((e) => groundQuote(support, `${byId.get(e)!.detail}\n${byId.get(e)!.text ?? ""}`)) : undefined;
+      // Models often elide with "..."; every elided piece must then be in the same item.
+      const pieces = support.split(/\s*(?:\.\.\.|…)\s*/).filter((p) => p.trim().length >= 12);
+      const where = pieces.length ? order.find((e) => pieces.every((p) => groundQuote(p, `${byId.get(e)!.detail}\n${byId.get(e)!.text ?? ""}`))) : undefined;
       const looked = [...new Set([...searched, ...evidence])];
       if (where) cited = [where, ...evidence.filter((e) => e !== where)];
       // A fail by absence names where it looked; the cited items count as searched.
