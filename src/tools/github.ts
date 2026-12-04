@@ -127,22 +127,30 @@ export async function collectRepo(url: string, fetchPage: PageFetch, token?: str
   ]);
 
   if (tree.ok) {
-    const t = JSON.parse(tree.text);
-    facts.files = (t.tree ?? []).filter((n: any) => n.type === "blob").map((n: any) => n.path as string).slice(0, 4000);
-    facts.filesTruncated = Boolean(t.truncated);
+    let t = tryJson(tree.text);
+    if (!t) {
+      // A huge repository's recursive tree is larger than the body cap: list the root only.
+      const root = await api_(`${api}/git/trees/${encodeURIComponent(branch)}`, { headers: h, timeoutMs: 8000 });
+      t = root.ok ? tryJson(root.text) : null;
+      if (t) t.truncated = true;
+    }
+    if (t) {
+      facts.files = (t.tree ?? []).filter((n: any) => n.type === "blob").map((n: any) => n.path as string).slice(0, 4000);
+      facts.filesTruncated = Boolean(t.truncated);
+    }
   }
   if (readme.ok) {
     facts.readme = readme.text;
     facts.readmePath = facts.files?.find((f) => /^readme(\.\w+)?$/i.test(f)) ?? "README";
   }
   if (commits.ok) {
-    const list = JSON.parse(commits.text);
+    const list = tryJson(commits.text);
     facts.lastCommitAt = list?.[0]?.commit?.committer?.date ?? null;
     const last = lastPageFromLink(commits.headers?.get("link") ?? null);
     facts.commitCount = last ?? (Array.isArray(list) ? list.length : null);
     if (last && last > 1) {
       const first = await api_(`${api}/commits?per_page=1&page=${last}&sha=${encodeURIComponent(branch)}`, { headers: h, timeoutMs: 8000 });
-      if (first.ok) facts.firstCommitAt = JSON.parse(first.text)?.[0]?.commit?.committer?.date ?? null;
+      if (first.ok) facts.firstCommitAt = tryJson(first.text)?.[0]?.commit?.committer?.date ?? null;
     } else {
       facts.firstCommitAt = facts.lastCommitAt;
     }
@@ -175,4 +183,13 @@ async function rawFallback(facts: RepoFacts): Promise<RepoFacts> {
   const lic = await fetchText(`${base}/LICENSE`, { method: "HEAD", timeoutMs: 5000 });
   if (lic.ok) facts.licenseSpdx = "OTHER";
   return facts;
+}
+
+/** JSON.parse that returns null for a truncated or malformed body instead of throwing. */
+function tryJson(text: string): any {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }

@@ -134,3 +134,22 @@ describe("judge claims and limits", () => {
     expect(r.results[0].verdict).toBe("manual");
   });
 });
+
+import { collectRepo } from "../src/tools/github";
+describe("huge repositories", () => {
+  it("falls back to the root tree when the recursive tree is cut off by the body cap", async () => {
+    const res = (text: string, status = 200) => ({ ok: status < 300, status, url: "", ms: 1, headers: null, text, hops: [], via: "direct" as const });
+    const fake = async (u: string) => {
+      if (u.endsWith("/repos/a/big")) return res(JSON.stringify({ private: false, default_branch: "main", pushed_at: "2026-12-01T00:00:00Z", license: null }));
+      if (u.includes("recursive=1")) return res('{"tree":[{"path":"a","type":"blob"},{"path":"b'); // truncated body
+      if (u.includes("/git/trees/")) return res(JSON.stringify({ tree: [{ path: "README.md", type: "blob" }, { path: "src", type: "tree" }] }));
+      if (u.endsWith("/readme")) return res("# Big");
+      if (u.includes("/commits")) return res("[]");
+      return res("", 404);
+    };
+    const r = await collectRepo("https://github.com/a/big", fake as any);
+    expect(r.reachable).toBe(true);
+    expect(r.files).toEqual(["README.md"]);
+    expect(r.filesTruncated).toBe(true);
+  });
+});
