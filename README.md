@@ -30,6 +30,25 @@ Preflight automates that check without trusting a model blindly:
 | Your own project | Paste `https://devpost.com/software/<your-project>` |
 | Not on Devpost yet | Use the second tab: rules URL + repo + live URL + video, or paste the rules text |
 | Organizer screening | `/screen.html`, a hackathon URL and a list of project URLs |
+| In CI | the GitHub Action below |
+
+### GitHub Action
+
+```yaml
+# .github/workflows/preflight.yml
+on: workflow_dispatch
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: pineapplesour/preflight@main
+        with:
+          hackathon-url: https://your-event.devpost.com/   # or project-url: https://devpost.com/software/...
+          site-url: https://your-demo.example
+          fail-on: must    # fail the job when a mandatory requirement fails
+```
+
+The action (`action.yml`, `ci/preflight-ci.mjs`, no dependencies) streams the audit into the job log, writes the non-passing items to the job summary with a link to the full report, and exits non-zero on a mandatory fail. This repository runs it on itself from `.github/workflows/preflight.yml`.
 
 Each report gets a 30-day permalink, a Markdown checklist of fixes, and a JSON export.
 
@@ -73,7 +92,8 @@ More detail, including the stage contracts and security notes: [architecture pag
 - **Quote grounding** (`groundQuote` in `src/tools/text.ts`): exact match after normalization, otherwise a sliding token window that must cover 85% of the quote's tokens. Rubric weights and numeric limits (video seconds, team size) are kept only if the number appears in the quote.
 - **Evidence ids**: collectors produce numbered evidence; validators drop any id the model invents.
 - **Support quotes**: a pass or warn must carry a span found in the text of a cited (or any collected) evidence item; a fail by absence must say which items it searched.
-- **Ready means verified**: the report only says "ready" when no mandatory item failed and none is left to check by hand.
+- **Ready means verified**: the report only says "ready" when no item failed and no mandatory item is left to check by hand.
+- **Claims are not observations**: a pass that rests only on the team's own README or Devpost text describing a file is shown as a warn, and a limit ("up to 4 members", "must not include") is never failed just because evidence is missing.
 - **Prompt-injection check**: README, Devpost text and site text are scanned for instructions aimed at an AI grader (`INJECTION_PATTERNS` in `src/checks/registry.ts`).
 - **Model JSON is untrusted input**: every field is validated in `src/core/validate.ts` before use.
 - **No silent passes**: a requirement the judge skipped is reported as "check by hand", not passed.
@@ -92,7 +112,7 @@ Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three
 
 ```bash
 npm install
-npm test            # 52 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
+npm test            # 55 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
 npm run typecheck
 npx wrangler login  # Workers AI needs a Cloudflare account, even locally
 npm run dev         # http://localhost:8788
@@ -117,10 +137,11 @@ functions/api/      audit (SSE), report/:id, gallery, health
 src/orchestrator.ts pipeline
 src/agents/         rules, judge, coach
 src/checks/         evidence builder, deterministic checkers, baseline hygiene
-src/tools/          devpost, github, media probes, fetcher (relay), text/grounding
+src/tools/          devpost, github, media probes, fetcher (relay), judge read tools, text/grounding
 src/core/           llm client, validation, http with timeouts + SSRF guard, KV cache, types
 public/             UI (vanilla JS, no build step)
 relay/              allowlisted fetch relay (Python stdlib + curl)
+ci/, action.yml     GitHub Action: run Preflight from CI
 test/               vitest, with saved Devpost pages as fixtures
 ```
 

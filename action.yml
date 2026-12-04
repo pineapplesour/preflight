@@ -1,0 +1,34 @@
+name: Preflight hackathon check
+description: Check this repository against a hackathon's own rules with Preflight and fail when a mandatory requirement fails.
+inputs:
+  hackathon-url:
+    description: The hackathon page (e.g. https://your-event.devpost.com/). Not needed when project-url is set.
+    required: false
+  project-url:
+    description: Your Devpost project URL, if the project is already on Devpost.
+    required: false
+  site-url:
+    description: Live demo URL.
+    required: false
+  video-url:
+    description: Demo video URL.
+    required: false
+  fail-on:
+    description: '"must" (default) fails on a mandatory fail, "any" on any fail, "never" only reports.'
+    default: must
+  api:
+    description: Preflight base URL.
+    default: https://preflight-audit.pages.dev
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/ci/preflight-ci.mjs"
+      env:
+        PREFLIGHT_PROJECT_URL: ${{ inputs.project-url }}
+        PREFLIGHT_HACKATHON_URL: ${{ inputs.hackathon-url }}
+        PREFLIGHT_REPO_URL: ${{ inputs.project-url == '' && format('{0}/{1}', github.server_url, github.repository) || '' }}
+        PREFLIGHT_SITE_URL: ${{ inputs.site-url }}
+        PREFLIGHT_VIDEO_URL: ${{ inputs.video-url }}
+        PREFLIGHT_FAIL_ON: ${{ inputs.fail-on }}
+        PREFLIGHT_API: ${{ inputs.api }}

@@ -76,7 +76,7 @@ describe("r03 fixes", () => {
   it("leaves rules about video content to the judge", () => {
     const f: any = { video: { reachable: true, url: "https://youtu.be/x", title: "demo" } };
     const q: any = { id: "R8", text: "Video must include the Entrant explaining the Project (not AI generated)", quote: "must include the Entrant explaining the Project" };
-    expect(CHECKERS.demo_video!(q, f)).toBeNull();
+    expect(CHECKERS.demo_video!(q, f)?.verdict).toBe("manual");
     expect(CHECKERS.demo_video!({ ...q, text: "Include a demo video", quote: "Include a demo video link" }, f)?.verdict).toBe("pass");
   });
 });
@@ -115,6 +115,22 @@ describe("elided support", () => {
   });
   it("still rejects an elided quote with an invented piece", () => {
     const r = parseJudge({ results: [{ id: "R3", verdict: "pass", reason: "ok", evidence: ["E-devpost"], support: "Agents: the network is written in HOCON ... and every agent is formally verified by Coq." }] }, new Set(["R3"]), ev);
+    expect(r.results[0].verdict).toBe("manual");
+  });
+});
+
+describe("judge claims and limits", () => {
+  const ev = [
+    { id: "E-devpost", kind: "devpost" as const, label: "Devpost", detail: "page", text: "Our agent network is described in the public agent.json file at the site root." },
+    { id: "E-site", kind: "site" as const, label: "site", detail: "GET answered 200", text: "Welcome to the demo" },
+  ];
+  it("turns a pass resting on the team's own description of a file into a warn", () => {
+    const r = parseJudge({ results: [{ id: "R2", verdict: "pass", reason: "described", evidence: ["E-devpost"], support: "Our agent network is described in the public agent.json file" }] }, new Set(["R2"]), ev, false, new Map([["R2", "Site must contain a publicly accessible .json file"]]));
+    expect(r.results[0].verdict).toBe("warn");
+    expect(r.results[0].reason).toMatch(/Claimed in the team's own write-up/);
+  });
+  it("never fails a limit for lack of evidence", () => {
+    const r = parseJudge({ results: [{ id: "R3", verdict: "fail", reason: "no team info", evidence: ["E-site"], searched: ["E-devpost"] }] }, new Set(["R3"]), ev, false, new Map([["R3", "Teams of up to 4 members"]]));
     expect(r.results[0].verdict).toBe("manual");
   });
 });

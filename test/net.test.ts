@@ -10,6 +10,9 @@ describe("SSRF guard", () => {
     for (const u of ["http://localhost:8080", "http://127.0.0.1", "http://10.0.0.5", "http://192.168.0.1", "http://169.254.169.254/latest", "http://172.20.1.1", "file:///etc/passwd", "http://[::1]/"])
       expect(isPublicHttpUrl(u), u).toBe(false);
     expect(isPublicHttpUrl("https://github.com/a/b")).toBe(true);
+    // Alternative spellings of private addresses.
+    for (const u of ["http://2130706433/", "http://0x7f000001/", "http://0177.0.0.1/", "http://[::ffff:127.0.0.1]/", "http://[::ffff:a9fe:a9fe]/", "http://100.64.0.1/", "http://[::]/", "http://[fe90::1]/"])
+      expect(isPublicHttpUrl(u), u).toBe(false);
   });
 });
 
@@ -66,5 +69,14 @@ describe("video probe", () => {
     });
     expect(v.reachable).toBe(false);
     expect(v.note).toMatch(/channel, not a video/);
+  });
+});
+
+import { MAX_BODY } from "../functions/api/audit";
+describe("audit request size", () => {
+  it("accepts the longest rules text the form allows, even with heavy JSON escaping", () => {
+    const rulesText = ('Rule "1"\n').repeat(3000).slice(0, 30_000);
+    const body = JSON.stringify({ hackathonUrl: "https://x.devpost.com/", repoUrl: "https://github.com/a/b", siteUrl: "https://a.pages.dev", videoUrl: "https://youtu.be/abcdefghijk", rulesText });
+    expect(body.length).toBeLessThan(MAX_BODY);
   });
 });

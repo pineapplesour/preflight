@@ -72,7 +72,7 @@ export const CHECKERS: Partial<Record<Topic, Checker>> = {
     const aboutContent = /explain|narrat|voice|speak|show(s|ing)?\b|demonstrat|not (be )?ai|ai[- ]generated|face|walk ?through of/i.test(`${q.text} ${q.quote}`);
     if (!v) return r("fail", "No demo video link was found.", f.project ? ["E-devpost"] : [], "Upload the walkthrough (YouTube public or unlisted) and add the link.");
     if (!v.reachable) return r("fail", `The video cannot be watched: ${v.note ?? `HTTP ${v.status}`}.`, ["E-video"], "Set the video to Public or Unlisted.");
-    if (aboutContent) return null;
+    if (aboutContent) return r("manual", `The video "${v.title ?? v.url}" can be watched, but what it shows or who speaks in it needs a human: Preflight does not watch videos.`, ["E-video"]);
     return r("pass", `Video "${v.title ?? v.url}" is publicly viewable.`, ["E-video"]);
   },
 

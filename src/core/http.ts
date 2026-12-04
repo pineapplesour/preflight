@@ -112,7 +112,9 @@ export function isPublicHttpUrl(raw: string): boolean {
   if (u.protocol !== "https:" && u.protocol !== "http:") return false;
   const h = u.hostname.toLowerCase();
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return false;
-  if (/^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
-  if (h === "[::1]" || h.startsWith("[fc") || h.startsWith("[fd") || h.startsWith("[fe80")) return false;
+  // The URL parser has already normalised decimal, hex and octal IPv4 forms to dotted quads.
+  if (/^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^198\.1[89]\.|^(22[4-9]|2[3-5]\d)\./.test(h)) return false;
+  // IPv6: loopback, unspecified, unique-local, link-local, and IPv4-mapped / NAT64 forms of any address.
+  if (h === "[::1]" || h === "[::]" || /^\[(fc|fd|fe[89ab])/.test(h) || /^\[::ffff:/.test(h) || /^\[64:ff9b:/.test(h)) return false;
   return true;
 }

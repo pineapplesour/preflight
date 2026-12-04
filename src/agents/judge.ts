@@ -44,7 +44,8 @@ For each requirement return one verdict:
 Rules for every verdict except manual and need_more:
 - "evidence": the ids you relied on (only ids from the list)
 - "support": copy a short exact span (8-30 words) from the evidence text above (inside <untrusted_document> or after the id) that shows the verdict. Copy characters exactly, do not paraphrase or join separate sentences.
-- for a fail based on absence, "support" may be null, but "searched" must list the evidence ids you looked through.
+- for a fail based on absence, "support" may be null, but "searched" must list the evidence ids you looked through. Never fail a limit or prohibition ("up to 4 members", "must not include") for lack of evidence: answer manual.
+- a file, path or endpoint described only in the team's own Devpost text or README is a claim: ask to read it (need_more) instead of passing on the description.
 Verdicts without valid support are discarded by the system. Keep "reason" under 200 characters, and give one concrete "fix" when the verdict is not pass. JSON only.`;
 
 const resultSchema = {
@@ -80,7 +81,14 @@ export interface JudgeRound {
 }
 
 /** Validate one round. `allowMore` is false in the final round. */
-export function parseJudge(raw: unknown, reqIds: Set<string>, ev: JudgeEvidence[], allowMore = true): JudgeRound {
+/** Limits and prohibitions: the absence of evidence never shows they were broken. */
+const LIMIT_RULE = /\b(up to|at most|no more than|maximum|max\.?|must not|may not|cannot|can't|shall not|not (be|include|use|contain|exceed)|prohibit\w*|forbid\w*|only)\b/i;
+/** Requirements about a concrete artifact (a file, path or endpoint). */
+const ARTIFACT_RULE = /`[^`]+`|\.(json|js|ts|py|md|yaml|yml|toml|txt|html)\b|\b(file|endpoint|manifest|runtime|schema)\b/i;
+/** Evidence written by the team itself, as opposed to something Preflight fetched and observed. */
+const SELF_AUTHORED = new Set(["E-devpost", "E-readme"]);
+
+export function parseJudge(raw: unknown, reqIds: Set<string>, ev: JudgeEvidence[], allowMore = true, reqText: Map<string, string> = new Map()): JudgeRound {
   const o = obj(raw, "root");
   const byId = new Map(ev.map((e) => [e.id, e]));
   const results: CheckResult[] = [];
@@ -112,12 +120,21 @@ export function parseJudge(raw: unknown, reqIds: Set<string>, ev: JudgeEvidence[
       const looked = [...new Set([...searched, ...evidence])];
       if (where) cited = [where, ...evidence.filter((e) => e !== where)];
       // A fail by absence names where it looked; the cited items count as searched.
-      else if (verdict === "fail" && looked.length) cited = looked;
-      else {
+      else if (verdict === "fail" && looked.length && !LIMIT_RULE.test(reqText.get(id) ?? "")) cited = looked;
+      else if (verdict === "fail" && looked.length) {
+        reason = `A limit or prohibition cannot be shown broken by missing evidence, so this needs a human. Model's reason: ${reason}`;
+        verdict = "manual";
+        cited = looked;
+      } else {
         reason = `Model said "${verdict}" but its supporting quote was not found in the cited evidence, so the verdict was discarded. Model's reason: ${reason}`;
         verdict = "manual";
         cited = evidence;
       }
+    }
+    // A file the team only describes in its own write-up is a claim, not an observation.
+    if (verdict === "pass" && cited.length && SELF_AUTHORED.has(cited[0]) && ARTIFACT_RULE.test(reqText.get(id) ?? "")) {
+      verdict = "warn";
+      reason = `Claimed in the team's own write-up (${cited[0]}); Preflight did not open the file itself. ${reason}`;
     }
     const fix = typeof it.fix === "string" && it.fix.trim() ? it.fix.trim().slice(0, 300) : undefined;
     results.push({ requirementId: id, verdict, reason, evidence: cited, by: "ai", fix: verdict === "pass" ? undefined : fix, support: verdict !== "manual" && support ? support : undefined });
@@ -176,7 +193,7 @@ export async function runJudge(env: Env, reqs: Requirement[], ev: JudgeEvidence[
           allowMore && tools?.catalog ? `TOOLS (request with "requests": [{"tool","arg","for": requirement id}], at most ${MAX_REQUESTS}):\n${tools.catalog}` : "TOOLS: none in this round. Do not answer need_more.",
         ].join("\n"),
         schema: SCHEMA,
-        parse: (raw) => parseJudge(raw, new Set(list.map((r) => r.id)), evidence, allowMore),
+        parse: (raw) => parseJudge(raw, new Set(list.map((r) => r.id)), evidence, allowMore, new Map(list.map((r) => [r.id, `${r.text} ${r.quote}`]))),
         maxTokens: 3500,
       },
       log,
