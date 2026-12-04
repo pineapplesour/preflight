@@ -45,7 +45,7 @@ describe("judge / coach validators", () => {
     const r = parseJudge({ results: [{ id: "R1", verdict: "pass", reason: "ok", evidence: ["E-readme"], support: "npm install and npm run dev starts the server" }] }, new Set(["R1"]), ev);
     expect(r.results[0]).toMatchObject({ verdict: "pass", evidence: ["E-readme"] });
   });
-  it("discards a pass whose support is invented or cited from the wrong item", () => {
+  it("discards invented support, and re-cites support found in another item", () => {
     const r = parseJudge(
       { results: [
         { id: "R1", verdict: "pass", reason: "ok", evidence: ["E-readme"], support: "the project ships a Dockerfile for production" },
@@ -55,8 +55,9 @@ describe("judge / coach validators", () => {
       new Set(["R1", "R2", "R3"]),
       ev,
     );
-    expect(r.results.map((x) => x.verdict)).toEqual(["manual", "manual", "manual"]);
+    expect(r.results.map((x) => x.verdict)).toEqual(["manual", "pass", "manual"]);
     expect(r.results[0].reason).toMatch(/discarded/);
+    expect(r.results[1].evidence).toEqual(["E-readme", "E-site"]);
   });
   it("accepts a fail by absence only when it says what it searched", () => {
     const r = parseJudge(

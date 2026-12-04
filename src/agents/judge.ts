@@ -39,11 +39,11 @@ For each requirement return one verdict:
 - fail: the evidence clearly shows it is not met, or something required is absent from everywhere it should be
 - warn: partly met, or likely to be questioned by a judge
 - manual: it is about people, intent or anything not in the evidence
-- need_more: you could decide it after reading one specific file in the repository or one page on the live site (only if such a read is listed under TOOLS)
+- need_more: you could decide it after reading one specific file in the repository or one page on the live site (only if TOOLS are listed). Prefer need_more over fail or manual when the requirement names a file, path, endpoint or document that the repository list contains or that would live on the site; add the matching entry to "requests".
 
 Rules for every verdict except manual and need_more:
 - "evidence": the ids you relied on (only ids from the list)
-- "support": copy a short exact span (8-30 words) from the text of a cited evidence item that shows the verdict. Copy characters exactly.
+- "support": copy a short exact span (8-30 words) from the evidence text above (inside <untrusted_document> or after the id) that shows the verdict. Copy characters exactly, do not paraphrase or join separate sentences.
 - for a fail based on absence, "support" may be null, but "searched" must list the evidence ids you looked through.
 Verdicts without valid support are discarded by the system. Keep "reason" under 200 characters, and give one concrete "fix" when the verdict is not pass. JSON only.`;
 
@@ -104,9 +104,13 @@ export function parseJudge(raw: unknown, reqIds: Set<string>, ev: JudgeEvidence[
     let cited = evidence;
     if (verdict !== "manual") {
       // The support span must be in the text of something the verdict cites.
-      const where = support.length >= 12 ? evidence.find((e) => groundQuote(support, `${byId.get(e)!.detail}\n${byId.get(e)!.text ?? ""}`)) : undefined;
+      // Cited items are tried first; a span found in another item is accepted and that item is cited.
+      const order = [...evidence, ...ev.map((e) => e.id).filter((e) => !evidence.includes(e))];
+      const where = support.length >= 12 ? order.find((e) => groundQuote(support, `${byId.get(e)!.detail}\n${byId.get(e)!.text ?? ""}`)) : undefined;
+      const looked = [...new Set([...searched, ...evidence])];
       if (where) cited = [where, ...evidence.filter((e) => e !== where)];
-      else if (verdict === "fail" && searched.length) cited = [...new Set([...evidence, ...searched])];
+      // A fail by absence names where it looked; the cited items count as searched.
+      else if (verdict === "fail" && looked.length) cited = looked;
       else {
         reason = `Model said "${verdict}" but its supporting quote was not found in the cited evidence, so the verdict was discarded. Model's reason: ${reason}`;
         verdict = "manual";

@@ -25,7 +25,7 @@ const REPO_TTL = 60 * 60;
 const REPORT_TTL = 30 * 86400;
 const DEDUPE_TTL = 15 * 60;
 /** Bump when pipeline behaviour changes so stale replays are not served. */
-export const PIPELINE_VERSION = "2026-12-05.9";
+export const PIPELINE_VERSION = "2026-12-05.10";
 
 export class InputError extends Error {}
 
