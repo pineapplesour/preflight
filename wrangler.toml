@@ -1,0 +1,10 @@
+name = "preflight-audit"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "PREFLIGHT_KV"
+id = "3c268dd614fa46dab763e088764ab8d2"

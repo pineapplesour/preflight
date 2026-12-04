@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Allowlisted fetch relay for Preflight.
+
+Cloudflare Workers egress gets a bot challenge from devpost.com and a 429 from
+youtube.com watch pages. This relay fetches only those hosts, only with GET,
+only for callers that present the shared token, with a small cache and a global
+rate limit. It is not a general proxy.
+"""
+import json, os, re, subprocess, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+TOKEN = os.environ["RELAY_TOKEN"]
+PORT = int(os.environ.get("RELAY_PORT", "8897"))
+ALLOW = re.compile(r"^(devpost\.com|[a-z0-9-]+\.devpost\.com|www\.youtube\.com)$")
+YT_PATH = re.compile(r"^/watch$")
+MAX_BYTES = 1_500_000
+CACHE_TTL = 600
+RATE = 60  # requests per minute, all callers together
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+_cache, _hits, _lock = {}, [], threading.Lock()
+
+
+def allowed(u):
+    p = urlparse(u)
+    if p.scheme != "https" or not ALLOW.match(p.hostname or ""):
+        return False
+    if p.hostname == "www.youtube.com" and not YT_PATH.match(p.path):
+        return False
+    return True
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *a):
+        pass
+
+    def reply(self, code, body, ctype="application/json"):
+        b = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("content-type", ctype)
+        self.send_header("content-length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        q = urlparse(self.path)
+        if q.path == "/health":
+            return self.reply(200, {"ok": True})
+        if q.path != "/fetch":
+            return self.reply(404, {"error": "not found"})
+        if self.headers.get("x-relay-token") != TOKEN:
+            return self.reply(401, {"error": "bad token"})
+        target = (parse_qs(q.query).get("url") or [""])[0]
+        if not allowed(target):
+            return self.reply(403, {"error": "host not allowed"})
+        now = time.time()
+        with _lock:
+            c = _cache.get(target)
+            if c and now - c[0] < CACHE_TTL:
+                return self.reply(200, c[1])
+            _hits[:] = [t for t in _hits if now - t < 60]
+            if len(_hits) >= RATE:
+                return self.reply(429, {"error": "relay rate limit"})
+            _hits.append(now)
+        # curl, not urllib: Devpost's bot protection challenges Python's TLS fingerprint.
+        try:
+            p = subprocess.run(
+                ["curl", "-sS", "-L", "--max-redirs", "5", "--max-time", "12", "--proto", "=https",
+                 "-A", UA, "-H", "accept-language: en-US,en;q=0.9",  # a custom Accept header trips the challenge
+                 "-w", "%{stderr}%{http_code} %{url_effective}", target],
+                capture_output=True, timeout=15)
+            code, _, final = p.stderr.decode(errors="replace").strip().splitlines()[-1].partition(" ")
+            body = {"status": int(code), "url": final or target, "text": p.stdout[:MAX_BYTES].decode("utf-8", "replace")}
+        except Exception as e:  # network error / timeout
+            return self.reply(502, {"error": str(e)[:200]})
+        if body["status"] == 200:
+            with _lock:
+                _cache[target] = (now, body)
+                if len(_cache) > 500:
+                    for k in sorted(_cache, key=lambda k: _cache[k][0])[:100]:
+                        _cache.pop(k, None)
+        self.reply(200, body)
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

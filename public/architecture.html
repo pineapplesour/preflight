@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight - how it works</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .doc { max-width: 920px; }
+  .doc h2 { font-size: 22px; margin: 34px 0 10px; }
+  .doc p, .doc li { color: var(--g700); font-size: 16px; }
+  .doc code { background: var(--g100); padding: 1px 6px; border-radius: 6px; font-size: 14px; }
+  .diagram { width: 100%; height: auto; display: block; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; border-radius: 12px; overflow: hidden; }
+  table.t th, table.t td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--g100); vertical-align: top; }
+  table.t th { color: var(--g500); font-size: 12px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>Preflight</a>
+  <nav>
+    <a href="/">Check a project</a>
+    <a href="/screen.html">Organizer screening</a>
+    <a href="https://github.com/pineapplesour/preflight" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+<main class="doc">
+  <section class="hero">
+    <h1>How Preflight works</h1>
+    <p class="lede">One request fans out to five agents and collectors on Cloudflare's edge. Deterministic code decides everything it can; models only extract rules, judge what code cannot, and coach. Every claim in the report points at a quote or a piece of collected evidence.</p>
+  </section>
+
+  <div class="card">
+  <svg class="diagram" viewBox="0 0 880 470" role="img" aria-label="Pipeline diagram">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b95a1"/></marker>
+      <style>
+        .b{fill:#f9fafb;stroke:#d1d6db;rx:12}
+        .m{fill:#f3edff;stroke:#b79cf0}
+        .k{fill:#e8f3ff;stroke:#90c2ff}
+        .t{font:600 14px Pretendard,sans-serif;fill:#191f28}
+        .s{font:12px Pretendard,sans-serif;fill:#6b7684}
+        .l{stroke:#8b95a1;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      </style>
+    </defs>
+    <rect class="b k" x="20" y="20" width="200" height="62" rx="12"/><text class="t" x="36" y="46">Browser</text><text class="s" x="36" y="66">POST /api/audit, reads SSE</text>
+    <rect class="b" x="300" y="20" width="260" height="62" rx="12"/><text class="t" x="316" y="46">Orchestrator (Pages Function)</text><text class="s" x="316" y="66">validates input, streams events</text>
+    <path class="l" d="M220 51H298"/>
+    <rect class="b" x="300" y="110" width="260" height="50" rx="12"/><text class="t" x="316" y="140">Scout: Devpost project → links</text>
+    <path class="l" d="M430 82V108"/>
+    <rect class="b m" x="20" y="200" width="190" height="70" rx="12"/><text class="t" x="34" y="226">Rules agent · LLM</text><text class="s" x="34" y="246">extract + quote-grounding</text><text class="s" x="34" y="262">keyword fallback</text>
+    <rect class="b" x="230" y="200" width="140" height="70" rx="12"/><text class="t" x="244" y="226">Repo</text><text class="s" x="244" y="246">GitHub API</text><text class="s" x="244" y="262">raw fallback</text>
+    <rect class="b" x="390" y="200" width="140" height="70" rx="12"/><text class="t" x="404" y="226">Site probe</text><text class="s" x="404" y="246">status, TLS, title</text><text class="s" x="404" y="262">placeholder check</text>
+    <rect class="b" x="550" y="200" width="140" height="70" rx="12"/><text class="t" x="564" y="226">Video probe</text><text class="s" x="564" y="246">oEmbed + length</text>
+    <path class="l" d="M380 160L115 198"/><path class="l" d="M410 160L300 198"/><path class="l" d="M450 160L460 198"/><path class="l" d="M480 160L620 198"/>
+    <rect class="b k" x="720" y="200" width="140" height="70" rx="12"/><text class="t" x="734" y="226">Fetch relay</text><text class="s" x="734" y="246">allowlisted hosts</text><text class="s" x="734" y="262">when Workers blocked</text>
+    <path class="l" d="M690 235H718" stroke-dasharray="4 3"/>
+    <rect class="b" x="230" y="300" width="460" height="44" rx="12"/><text class="t" x="246" y="327">Evidence E-repo, E-tree, E-readme, E-commits, E-site, E-video, E-devpost, E-window</text>
+    <path class="l" d="M300 270V298"/><path class="l" d="M460 270V298"/><path class="l" d="M620 270V298"/>
+    <rect class="b" x="20" y="380" width="250" height="70" rx="12"/><text class="t" x="34" y="406">Rule checkers (13 topics)</text><text class="s" x="34" y="426">deterministic, decide first</text>
+    <rect class="b m" x="300" y="380" width="250" height="70" rx="12"/><text class="t" x="314" y="406">Judge agent · LLM</text><text class="s" x="314" y="426">only undecided items, must cite</text><text class="s" x="314" y="442">uncited verdict → "check by hand"</text>
+    <rect class="b m" x="580" y="380" width="280" height="70" rx="12"/><text class="t" x="594" y="406">Rubric coach · LLM</text><text class="s" x="594" y="426">weighted gaps + cited fixes</text>
+    <path class="l" d="M115 270V378"/><path class="l" d="M420 344L150 378"/><path class="l" d="M460 344V378"/><path class="l" d="M600 344L700 378"/>
+    <path class="l" d="M270 415H298"/><path class="l" d="M550 415H578"/>
+  </svg>
+  </div>
+
+  <h2>Why it is built this way</h2>
+  <ul>
+    <li><b>Rules come from the event, not from us.</b> Every hackathon words its requirements differently. The rules agent reads the event's own overview and rules pages and returns typed requirements, each routed to one of 13 check topics.</li>
+    <li><b>Quote grounding.</b> Each extracted requirement must carry a verbatim quote. Preflight searches for it in the page text (exact, then a token-window match at 85%). Quotes that are not on the page are dropped and listed in the report. Numbers the checkers rely on (a 3-minute video limit, a team size of 4) are only kept if that number is in the quote.</li>
+    <li><b>Code decides first.</b> Repository visibility, license, README setup, video length, live URL health, build window from the event's structured dates, team size, language and screenshots are all decided by plain code. The judge model only sees what code could not decide.</li>
+    <li><b>Cite or it doesn't count.</b> The judge and the coach get numbered evidence. A pass or fail without a valid evidence id is downgraded to "check by hand"; a coach fix without one is dropped.</li>
+    <li><b>Degrade, don't crash.</b> Each stage reports start / done / error on the stream. Model calls run through a chain (<code>gpt-oss-120b</code> → <code>qwen3.8-27b</code> → <code>llama-4-scout</code>) with a timeout and one repair turn for invalid JSON. If every model is out of quota, rules fall back to a keyword extractor and the judge hands items to a human. GitHub rate limits fall back to raw files. Hosts that block Workers egress go through an allowlisted relay; if that is down too, the user can paste the rules text.</li>
+    <li><b>Cheap to run.</b> Rules are cached per event for 6 hours and repository facts for 10 minutes in Workers KV. Identical audits within 15 minutes replay the stored report. Organizer screening skips the coach and runs two projects at a time.</li>
+  </ul>
+
+  <h2>Stage contracts</h2>
+  <table class="t">
+    <tr><th>Stage</th><th>Input</th><th>Output</th><th>On failure</th></tr>
+    <tr><td>Scout</td><td>Devpost project URL</td><td>repo, live URL, video, hackathon</td><td>user-supplied links only</td></tr>
+    <tr><td>Rules agent</td><td>event pages</td><td>grounded requirements + rubric</td><td>keyword extraction, or pasted rules</td></tr>
+    <tr><td>Repo collector</td><td>GitHub URL</td><td>visibility, license, tree, README, commit dates</td><td>raw.githubusercontent fallback</td></tr>
+    <tr><td>Site / video probes</td><td>URLs</td><td>status, latency, title, placeholder; oEmbed, length</td><td>verdict "unknown" with reason</td></tr>
+    <tr><td>Checkers</td><td>requirements + facts</td><td>verdicts with evidence ids</td><td>pass the item to the judge</td></tr>
+    <tr><td>Judge</td><td>undecided items + evidence</td><td>cited verdicts</td><td>"check by hand"</td></tr>
+    <tr><td>Coach</td><td>rubric + results + evidence</td><td>weighted, cited fixes</td><td>section omitted with a note</td></tr>
+  </table>
+
+  <h2>Security</h2>
+  <ul>
+    <li>Outbound fetches refuse localhost, private and link-local addresses, including after redirects, and cap body size and time.</li>
+    <li>The relay only fetches <code>devpost.com</code>, <code>*.devpost.com</code> and YouTube watch pages, requires a shared token, and is rate limited.</li>
+    <li>All page and model text is escaped before it reaches the DOM.</li>
+  </ul>
+</main>
+<footer class="foot">Preflight is open source (MIT). Not affiliated with Devpost.</footer>
+</body>
+</html>

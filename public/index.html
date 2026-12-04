@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preflight - check a hackathon submission against the actual rules</title>
+<meta name="description" content="Preflight reads a hackathon's own rules, inspects your repo, live demo and video, and tells you what will fail before you hit Submit. Every verdict cites the rule and the evidence.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>Preflight</a>
+  <nav>
+    <a href="/screen.html">Organizer screening</a>
+    <a href="/architecture.html">How it works</a>
+    <a href="https://github.com/pineapplesour/preflight" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero" id="hero">
+    <h1>Will your hackathon submission pass the rules?</h1>
+    <p class="lede">Preflight reads the event's own rules page, inspects your repository, live demo and video, and tells you what a judge will flag - before you hit Submit. Every verdict quotes the rule and links the evidence.</p>
+
+    <form id="form" class="card form" autocomplete="off">
+      <div class="seg" role="tablist">
+        <button type="button" role="tab" class="on" data-tab="devpost" aria-selected="true">I have a Devpost project</button>
+        <button type="button" role="tab" data-tab="links" aria-selected="false">Not on Devpost yet</button>
+      </div>
+
+      <div class="tab" data-pane="devpost">
+        <label>Devpost project URL
+          <input name="projectUrl" type="url" placeholder="https://devpost.com/software/your-project">
+        </label>
+        <p class="hint">We find the repo, live demo, video and the hackathon from the project page.</p>
+      </div>
+
+      <div class="tab" data-pane="links" hidden>
+        <label>Hackathon or rules page
+          <input name="hackathonUrl" type="url" placeholder="https://your-event.devpost.com/">
+        </label>
+        <div class="grid3">
+          <label>GitHub repository<input name="repoUrl" type="url" placeholder="https://github.com/you/project"></label>
+          <label>Live demo URL<input name="siteUrl" type="url" placeholder="https://project.pages.dev"></label>
+          <label>Demo video<input name="videoUrl" type="url" placeholder="https://youtu.be/..."></label>
+        </div>
+        <details class="paste">
+          <summary>Rules page not public or not loading? Paste the rules text</summary>
+          <textarea name="rulesText" rows="6" maxlength="30000" placeholder="Paste the submission requirements and judging criteria here."></textarea>
+        </details>
+      </div>
+
+      <div class="actions">
+        <button class="cta" type="submit" id="run">Run preflight</button>
+        <div class="examples">
+          <span>Try:</span>
+          <button type="button" class="chip" data-example="self">This project, against this hackathon</button>
+          <button type="button" class="chip" data-example="devpost">A real Devpost submission</button>
+        </div>
+      </div>
+      <p class="error" id="formError" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <section id="result" class="result" hidden>
+    <aside class="trace card" aria-live="polite">
+      <h2>Agents</h2>
+      <ol id="trace"></ol>
+      <div id="usage" class="usage"></div>
+    </aside>
+
+    <div class="report">
+      <div id="summary" class="card summary"></div>
+      <div id="links" class="card links" hidden></div>
+      <div class="card">
+        <div class="section-head">
+          <h2>Rules checklist</h2>
+          <span class="sub" id="rulesMeta"></span>
+        </div>
+        <ul id="checks" class="checks"></ul>
+        <details id="dropped" class="dropped" hidden><summary></summary><ul></ul></details>
+      </div>
+      <div class="card" id="baselineCard" hidden>
+        <div class="section-head"><h2>Baseline hygiene</h2><span class="sub">Preflight's own checks, not from the rules</span></div>
+        <ul id="baseline" class="checks"></ul>
+      </div>
+      <div class="card" id="coachCard" hidden>
+        <div class="section-head"><h2>Against the judging rubric</h2><span class="sub">Highest weight first. Every fix cites evidence.</span></div>
+        <div id="coach"></div>
+      </div>
+      <div class="card" id="evidenceCard" hidden>
+        <div class="section-head"><h2>Evidence</h2><span class="sub">What the collectors actually saw</span></div>
+        <ul id="evidence" class="evidence"></ul>
+      </div>
+      <div class="card share" id="share" hidden></div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <div class="how-grid">
+      <div><b>1. Rules agent</b><p>Fetches the event pages and extracts each submission requirement with a verbatim quote. Quotes not found on the page are dropped and shown.</p></div>
+      <div><b>2. Collectors</b><p>GitHub API, live-site probe and video probe run in parallel and become numbered evidence.</p></div>
+      <div><b>3. Rules first, model second</b><p>Deterministic checkers decide what they can. A judge model handles the rest and must cite evidence or its verdict is discarded.</p></div>
+      <div><b>4. Rubric coach</b><p>Maps gaps onto the event's own weighted rubric and gives fixes you can make before the deadline.</p></div>
+    </div>
+  </section>
+</main>
+<footer class="foot">Preflight is open source (MIT). Built for the Zyrelyx Global AI Hackathon 2026 by a Yonsei University student. Not affiliated with Devpost.</footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
