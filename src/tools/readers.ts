@@ -61,8 +61,14 @@ export function makeJudgeTools(repo: RepoFacts | null, site: SiteFacts | null): 
             text: res.ok ? clip(res.text, MAX_CHARS) : undefined,
           };
         }
-        if (r.tool === "site_path" && origin && r.arg.startsWith("/") && !r.arg.startsWith("//")) {
-          const url = new URL(r.arg, origin);
+        if (r.tool === "site_path" && origin) {
+          // Accept "/x", "x" or a full URL, but only on the demo's own origin.
+          let url: URL;
+          try {
+            url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(r.arg) || r.arg.startsWith("//") ? r.arg : `/${r.arg.replace(/^\/+/, "")}`, origin);
+          } catch {
+            return null;
+          }
           if (url.origin !== origin) return null;
           const res = await fetchText(url.toString(), { timeoutMs: 8000, maxBytes: 200_000 });
           const isHtml = /<html|<body|<!doctype/i.test(res.text.slice(0, 500));

@@ -80,3 +80,28 @@ describe("r03 fixes", () => {
     expect(CHECKERS.demo_video!({ ...q, text: "Include a demo video", quote: "Include a demo video link" }, f)?.verdict).toBe("pass");
   });
 });
+
+describe("site_path arguments", () => {
+  it("accepts relative and same-origin absolute paths, refuses other hosts", async () => {
+    const seen: string[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (u: any) => {
+      seen.push(String(u));
+      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+    }) as any;
+    try {
+      const t = makeJudgeTools(null, { ok: true, finalUrl: "https://demo.example.com/", paths: ["/net.json"] } as any)!;
+      expect(t.catalog).toContain("/net.json");
+      const out = await t.run([
+        { tool: "site_path", arg: "net.json", for: "R2" },
+        { tool: "site_path", arg: "https://demo.example.com/runtime.js", for: "R3" },
+        { tool: "site_path", arg: "https://evil.example.net/x", for: "R3" },
+        { tool: "site_path", arg: "//evil.example.net/x", for: "R3" },
+      ]);
+      expect(out.map((e) => e.label)).toEqual(["/net.json", "/runtime.js"]);
+      expect(seen.every((u) => u.startsWith("https://demo.example.com/"))).toBe(true);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+});

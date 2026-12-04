@@ -118,7 +118,9 @@ export const CHECKERS: Partial<Record<Topic, Checker>> = {
 
   team_size(q, f) {
     const max = q.params?.max_members;
-    if (!f.project || !max) return null;
+    // Team membership is only listed on Devpost; without it this is a fact about people, not evidence.
+    if (!f.project) return r("manual", "Team members are listed only on the Devpost project page, which was not given. Check the team size by hand.", []);
+    if (!max) return null;
     if (f.project.teamSize <= max) return r("pass", `${f.project.teamSize} member(s) listed on Devpost, limit ${max}.`, ["E-devpost"]);
     return r("fail", `${f.project.teamSize} members listed, limit is ${max}.`, ["E-devpost"]);
   },
@@ -148,7 +150,9 @@ export function runDeterministic(reqs: Requirement[], f: Facts): { decided: Chec
   const decided: CheckResult[] = [];
   const undecided: Requirement[] = [];
   for (const q of reqs) {
-    const fn = CHECKERS[q.topic];
+    // A team-size rule the extractor filed elsewhere still gets the team-size check.
+    const topic = q.topic === "other" && /\bteams?\b[^.]{0,40}\b(up to|max(imum)?|at most|members?)\b/i.test(q.text) ? "team_size" : q.topic;
+    const fn = CHECKERS[topic];
     const out = fn ? fn(q, f) : null;
     if (out) decided.push({ requirementId: q.id, by: "rule", ...out });
     else undecided.push(q);
