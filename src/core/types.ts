@@ -68,6 +68,8 @@ export interface CheckResult {
   evidence: string[];
   by: "rule" | "ai" | "none";
   fix?: string;
+  /** For model verdicts: the verbatim span from cited evidence that the system verified. */
+  support?: string;
 }
 
 export interface BaselineItem {
@@ -129,6 +131,8 @@ export interface ReportSummary {
   unknown: number;
   manual: number;
   mustFail: number;
+  /** Mandatory items left as unknown or check-by-hand. */
+  mustUnverified: number;
   ready: boolean;
 }
 

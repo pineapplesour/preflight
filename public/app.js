@@ -9,7 +9,7 @@ const AGENTS = [
   ["site", "Site probe", "Loads the live demo"],
   ["video", "Video probe", "oEmbed + length"],
   ["checks", "Rule checkers", "Deterministic verdicts"],
-  ["judge", "Judge agent", "Only what rules can't decide · LLM"],
+  ["judge", "Judge agent", "Undecided items only; can read repo files and site pages · LLM"],
   ["coach", "Rubric coach", "Weighted fixes · LLM"],
 ];
 
@@ -174,6 +174,7 @@ function renderSummary() {
     sub = "Nothing in the checklist failed.";
   if (s.mustFail) (cls = "bad"), (head = `${s.mustFail} must-fix item${s.mustFail > 1 ? "s" : ""} before you submit`), (sub = "These break a requirement the rules call mandatory.");
   else if (s.fail) (cls = "bad"), (head = `${s.fail} item${s.fail > 1 ? "s" : ""} will likely be flagged`), (sub = "Fix the failed items below.");
+  else if (s.mustUnverified) (cls = "mid"), (head = `Not ready yet: ${s.mustUnverified} mandatory item${s.mustUnverified > 1 ? "s" : ""} to check by hand`), (sub = "Nothing failed, but these could not be verified from the evidence.");
   else if (s.warn || s.unknown) (cls = "mid"), (head = "No blockers found"), (sub = `${s.warn + s.unknown} item(s) are worth a second look.`);
   if (!Object.keys(state.checks).length)
     (cls = "mid"), (head = "No rules to check against"), (sub = state.rules ? "The event's pages list no submission requirements. Baseline checks are below; paste the rules if they live elsewhere." : "Add a hackathon URL or paste the rules text.");
@@ -203,6 +204,7 @@ function checkRow(title, res, extra = "") {
       <div class="title">${title}</div>
       ${res ? `<p class="reason">${esc(res.reason)}</p>` : ""}
       ${extra}
+      ${res?.support ? `<p class="support"><span>Verified in evidence</span>“${esc(res.support)}”</p>` : ""}
       ${res?.fix ? `<p class="fix"><b>Fix:</b> ${esc(res.fix)}</p>` : ""}
       <div class="meta">${by}${(res?.evidence || []).map(evLink).join("")}</div>
     </div></li>`;

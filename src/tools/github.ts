@@ -27,6 +27,13 @@ export interface RepoFacts {
   lastCommitAt: string | null;
   /** Set when the API refused us and we degraded. */
   degraded: string | null;
+  /** When these facts were read from GitHub (ISO). */
+  collectedAt: string;
+}
+
+export interface RepoCache {
+  get: (key: string) => Promise<RepoFacts | null>;
+  put: (key: string, facts: RepoFacts) => Promise<void>;
 }
 
 export function parseRepoUrl(url: string): { owner: string; name: string } | null {
@@ -49,7 +56,7 @@ function apiHeaders(token?: string): Record<string, string> {
 
 const isRateLimited = (status: number, text: string) => (status === 403 || status === 429) && /rate limit/i.test(text);
 
-export async function collectRepo(url: string, fetchPage: PageFetch, token?: string): Promise<RepoFacts> {
+export async function collectRepo(url: string, fetchPage: PageFetch, token?: string, cache?: RepoCache): Promise<RepoFacts> {
   // With a token we have our own quota; without one, blocked calls go through the relay.
   const api_ = (u: string, o: Parameters<PageFetch>[1]) => (token ? fetchText(u, o) : fetchPage(u, o));
   const id = parseRepoUrl(url);
@@ -75,6 +82,7 @@ export async function collectRepo(url: string, fetchPage: PageFetch, token?: str
     firstCommitAt: null,
     lastCommitAt: null,
     degraded: null,
+    collectedAt: new Date().toISOString(),
   };
   const api = `https://api.github.com/repos/${id.owner}/${id.name}`;
   const h = apiHeaders(token);
@@ -105,6 +113,11 @@ export async function collectRepo(url: string, fetchPage: PageFetch, token?: str
   facts.licenseSpdx = m.license?.spdx_id && m.license.spdx_id !== "NOASSERTION" ? m.license.spdx_id : m.license ? "OTHER" : null;
   facts.description = m.description ?? null;
   if (m.language) facts.languages = [m.language];
+
+  // The metadata call is cheap and always fresh; the rest is reused only while pushed_at is unchanged.
+  const cacheKey = `${id.owner}/${id.name}@${facts.pushedAt}`.toLowerCase();
+  const hit = facts.pushedAt ? await cache?.get(cacheKey) : null;
+  if (hit) return { ...hit, collectedAt: hit.collectedAt };
 
   const branch = facts.defaultBranch ?? "HEAD";
   const [tree, readme, commits] = await Promise.all([
@@ -138,6 +151,7 @@ export async function collectRepo(url: string, fetchPage: PageFetch, token?: str
     facts.degraded = "GitHub API rate limit reached part-way; some repository facts are missing";
     if (!facts.readme) return rawFallback(facts);
   }
+  if (!facts.degraded && facts.pushedAt) await cache?.put(cacheKey, facts);
   return facts;
 }
 

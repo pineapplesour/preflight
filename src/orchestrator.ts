@@ -12,7 +12,8 @@ import { collectRepo, parseRepoUrl, type RepoFacts } from "./tools/github";
 import { probeSite, probeVideo, type SiteFacts, type VideoFacts } from "./tools/media";
 import { runRulesAgent } from "./agents/rules";
 import { makePageFetch } from "./tools/fetcher";
-import { runJudge } from "./agents/judge";
+import { runJudge, type JudgeEvidence } from "./agents/judge";
+import { makeJudgeTools } from "./tools/readers";
 import { runCoach } from "./agents/coach";
 import { buildEvidence, type Facts } from "./checks/evidence";
 import { baselineChecks, runDeterministic } from "./checks/registry";
@@ -24,7 +25,7 @@ const REPO_TTL = 60 * 60;
 const REPORT_TTL = 30 * 86400;
 const DEDUPE_TTL = 15 * 60;
 /** Bump when pipeline behaviour changes so stale replays are not served. */
-export const PIPELINE_VERSION = "2026-12-05.8";
+export const PIPELINE_VERSION = "2026-12-05.9";
 
 export class InputError extends Error {}
 
@@ -55,16 +56,25 @@ export function validateInput(body: Record<string, unknown>): AuditInput {
 }
 
 export function summarize(checks: CheckResult[], mustIds: Set<string>): ReportSummary {
-  const s: ReportSummary = { pass: 0, warn: 0, fail: 0, unknown: 0, manual: 0, mustFail: 0, ready: false };
+  const s: ReportSummary = { pass: 0, warn: 0, fail: 0, unknown: 0, manual: 0, mustFail: 0, mustUnverified: 0, ready: false };
   for (const c of checks) {
     s[c.verdict]++;
-    if (c.verdict === "fail" && mustIds.has(c.requirementId)) s.mustFail++;
+    if (!mustIds.has(c.requirementId)) continue;
+    if (c.verdict === "fail") s.mustFail++;
+    if (c.verdict === "unknown" || c.verdict === "manual") s.mustUnverified++;
   }
-  s.ready = s.fail === 0 && checks.length > 0;
+  // "Ready" means every mandatory item was actually verified, not merely "nothing failed".
+  s.ready = checks.length > 0 && s.fail === 0 && s.mustUnverified === 0;
   return s;
 }
 
-export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts: { store?: boolean } = {}): Promise<void> {
+export interface AuditOptions {
+  store?: boolean;
+  /** Called once a run is known to need fresh model work (not a replay). Return a message to refuse. */
+  admit?: () => Promise<string | null>;
+}
+
+export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts: AuditOptions = {}): Promise<void> {
   const log: LlmCallRecord[] = [];
   const fetchPage = makePageFetch(env);
   const events: AuditEvent[] = [];
@@ -84,6 +94,11 @@ export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts:
       for (const ev of stored.events) await emitOut(ev);
       return;
     }
+  }
+  const refusal = await opts.admit?.();
+  if (refusal) {
+    await emitOut({ type: "fatal", message: refusal });
+    return;
   }
 
   async function step<T>(agent: AgentName, fn: () => Promise<T>, note?: (v: T) => string | undefined): Promise<T | null> {
@@ -167,11 +182,10 @@ export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts:
     ? step(
         "repo",
         async () => {
-          const key = `repo:v1:${repoParsed.owner}/${repoParsed.name}`.toLowerCase();
-          const hit = await cacheGet<RepoFacts>(env, key);
-          if (hit) return hit;
-          const r = await collectRepo(links.repoUrl!, fetchPage, env.GITHUB_TOKEN);
-          if (r.reachable && !r.degraded) await cachePut(env, key, r, REPO_TTL);
+          const r = await collectRepo(links.repoUrl!, fetchPage, env.GITHUB_TOKEN, {
+            get: (k) => cacheGet<RepoFacts>(env, `repo:v2:${k}`),
+            put: async (k, f) => void (await cachePut(env, `repo:v2:${k}`, f, REPO_TTL)),
+          });
           return r;
         },
         (r) => (r.reachable ? `${r.files?.length ?? "?"} files, ${r.commitCount ?? "?"} commits${r.degraded ? " (degraded)" : ""}` : `not visible (HTTP ${r.status})`),
@@ -208,7 +222,20 @@ export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts:
 
   let judged: CheckResult[] = [];
   if (undecided.length) {
-    judged = (await step("judge", () => runJudge(env, undecided, { evidence, readme: repo?.readme ?? null, about: project?.aboutText ?? null }, log), (r) => `${r.length} verdict(s)`)) ?? [];
+    // The judge reads full documents, wrapped as untrusted text, plus whatever its tools fetch.
+    const judgeEvidence: JudgeEvidence[] = evidence.map((e) =>
+      e.id === "E-readme" && repo?.readme ? { ...e, text: repo.readme } : e.id === "E-devpost" && project ? { ...e, text: project.aboutText } : e.id === "E-site" && site?.excerpt ? { ...e, text: site.excerpt } : e,
+    );
+    const outcome = await step(
+      "judge",
+      () => runJudge(env, undecided, judgeEvidence, makeJudgeTools(repo, site), log),
+      (o) => `${o.results.length} verdict(s)${o.rounds > 1 ? `, read ${o.toolEvidence.length} more item(s) with tools` : ""}`,
+    );
+    if (outcome?.toolEvidence.length) {
+      evidence.push(...outcome.toolEvidence.map(({ text, ...e }) => ({ ...e, detail: text ? `${e.detail} Begins: "${text.slice(0, 280).replace(/\s+/g, " ")}"` : e.detail })));
+      await emit({ type: "evidence", items: evidence });
+    }
+    judged = outcome?.results ?? undecided.map((q) => ({ requirementId: q.id, verdict: "manual" as const, reason: "The judge stage failed; check by hand.", evidence: [], by: "none" as const }));
     await emit({ type: "check", results: judged });
   } else await emit({ type: "step", agent: "judge", status: "skip", note: "every requirement was decided by a rule" });
 
@@ -234,7 +261,7 @@ export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts:
     const ok = await cachePut(env, `report:${id}`, { input, createdAt: new Date().toISOString(), events: [...events, finalEvent] }, REPORT_TTL);
     // Only clean runs are replayed; a run with a failed stage should be retried for real.
     if (ok && !hadError) await cachePut(env, dedupeKey, { id }, DEDUPE_TTL);
-    else id = null;
+    if (!ok) id = null;
   }
   await emit({ type: "report", id, summary });
 }

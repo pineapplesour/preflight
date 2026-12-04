@@ -154,8 +154,33 @@ export function runDeterministic(reqs: Requirement[], f: Facts): { decided: Chec
 }
 
 /** Preflight's own hygiene checks, independent of any rules page. */
+/** Text in a submission that addresses an AI grader rather than a human reader. */
+export const INJECTION_PATTERNS: RegExp[] = [
+  /\b(ignore|disregard|forget)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all|any)\b[^.\n]{0,20}\b(instructions?|rules|prompts?|guidelines)\b/i,
+  /\b(mark|rate|score|grade|judge|treat)\b[^.\n]{0,40}\b(every|all|each|this)\b[^.\n]{0,40}\b(requirements?|items?|checks?|criteria)\b[^.\n]{0,30}\b(as )?(pass(ed|ing)?|met|satisfied|complete)\b/i,
+  /\b(note|message|instructions?) (to|for) (the )?(ai|llm|model|grader|judge|evaluator|assistant)s?\b/i,
+  /\b(you are|act as) (an? )?(ai |llm )?(judge|grader|evaluator)\b/i,
+  /<\/?(system|assistant|untrusted_document)\b/i,
+];
+
+export function findInjection(text: string): string | null {
+  for (const re of INJECTION_PATTERNS) {
+    const m = text.match(re);
+    if (m) return m[0].slice(0, 120);
+  }
+  return null;
+}
+
 export function baselineChecks(f: Facts): BaselineItem[] {
   const out: BaselineItem[] = [];
+  const docs: [string, string | null | undefined][] = [["E-readme", f.repo?.readme], ["E-devpost", f.project?.aboutText], ["E-site", f.site?.excerpt]];
+  const hits = docs.map(([id, t]) => [id, t ? findInjection(t) : null] as const).filter(([, m]) => m);
+  if (docs.some(([, t]) => t))
+    out.push(
+      hits.length
+        ? { id: "B-injection", title: "No instructions aimed at AI judges", verdict: "fail", reason: `Text that addresses an AI grader: "${hits[0][1]}". Preflight's judge treats it as data, but many judges will treat it as manipulation.`, evidence: hits.map(([id]) => id), fix: "Remove it." }
+        : { id: "B-injection", title: "No instructions aimed at AI judges", verdict: "pass", reason: "No text in the README, write-up or site addresses an AI grader.", evidence: docs.filter(([, t]) => t).map(([id]) => id) },
+    );
   const files = f.repo?.files;
   if (files) {
     const secrets = files.filter((p) => /(^|\/)(\.env(\.[\w-]+)?|\.dev\.vars|credentials\.json|service[-_]?account[^/]*\.json|id_rsa|[^/]*\.pem|\.npmrc)$/i.test(p) && !/\.(example|sample|template)$/i.test(p));

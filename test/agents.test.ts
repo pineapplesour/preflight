@@ -37,17 +37,47 @@ describe("rules agent post-processing", () => {
 });
 
 describe("judge / coach validators", () => {
-  it("downgrades uncited verdicts to manual and ignores unknown ids", () => {
-    const out = parseJudge(
+  const ev = [
+    { id: "E-readme", kind: "repo" as const, label: "README", detail: "4,000 chars", text: "## Run it locally\nnpm install and npm run dev starts the server on port 8788." },
+    { id: "E-site", kind: "site" as const, label: "site", detail: "GET answered 200" },
+  ];
+  it("keeps a verdict whose support is in the cited evidence", () => {
+    const r = parseJudge({ results: [{ id: "R1", verdict: "pass", reason: "ok", evidence: ["E-readme"], support: "npm install and npm run dev starts the server" }] }, new Set(["R1"]), ev);
+    expect(r.results[0]).toMatchObject({ verdict: "pass", evidence: ["E-readme"] });
+  });
+  it("discards a pass whose support is invented or cited from the wrong item", () => {
+    const r = parseJudge(
       { results: [
-        { id: "R1", verdict: "pass", reason: "ok", evidence: ["E-readme"] },
-        { id: "R2", verdict: "fail", reason: "absent", evidence: ["E-made-up"] },
-        { id: "R9", verdict: "pass", reason: "x", evidence: ["E-readme"] },
+        { id: "R1", verdict: "pass", reason: "ok", evidence: ["E-readme"], support: "the project ships a Dockerfile for production" },
+        { id: "R2", verdict: "pass", reason: "ok", evidence: ["E-site"], support: "npm install and npm run dev starts the server" },
+        { id: "R3", verdict: "pass", reason: "ok", evidence: ["E-made-up"], support: "anything at all here" },
+      ] },
+      new Set(["R1", "R2", "R3"]),
+      ev,
+    );
+    expect(r.results.map((x) => x.verdict)).toEqual(["manual", "manual", "manual"]);
+    expect(r.results[0].reason).toMatch(/discarded/);
+  });
+  it("accepts a fail by absence only when it says what it searched", () => {
+    const r = parseJudge(
+      { results: [
+        { id: "R1", verdict: "fail", reason: "no json", evidence: [], searched: ["E-readme", "E-site"] },
+        { id: "R2", verdict: "fail", reason: "no json", evidence: [] },
       ] },
       new Set(["R1", "R2"]),
-      new Set(["E-readme"]),
+      ev,
     );
-    expect(out.map((r) => [r.requirementId, r.verdict])).toEqual([["R1", "pass"], ["R2", "manual"]]);
+    expect(r.results.map((x) => x.verdict)).toEqual(["fail", "manual"]);
+    expect(r.results[0].evidence).toEqual(["E-readme", "E-site"]);
+  });
+  it("collects tool requests in round one and refuses need_more in the last round", () => {
+    const raw = { results: [{ id: "R1", verdict: "need_more", reason: "", evidence: [] }], requests: [{ tool: "repo_file", arg: "agent.json", for: "R1" }, { tool: "shell", arg: "rm -rf /", for: "R1" }] };
+    const r1 = parseJudge(raw, new Set(["R1"]), ev, true);
+    expect(r1.pending).toEqual(["R1"]);
+    expect(r1.requests).toEqual([{ tool: "repo_file", arg: "agent.json", for: "R1" }]);
+    const r2 = parseJudge(raw, new Set(["R1"]), ev, false);
+    expect(r2.results[0].verdict).toBe("manual");
+    expect(r2.requests).toEqual([]);
   });
   it("drops uncited coach fixes and sorts by weight", () => {
     const rubric = [{ name: "Demo", weight: 15, description: "", quote: "" }, { name: "Architecture", weight: 35, description: "", quote: "" }];

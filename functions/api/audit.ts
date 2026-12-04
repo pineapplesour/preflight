@@ -2,6 +2,7 @@
 import type { Env } from "../../src/core/env";
 import type { AuditEvent } from "../../src/core/types";
 import { InputError, runAudit, validateInput } from "../../src/orchestrator";
+import { admitVisitor } from "../../src/core/ratelimit";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
@@ -31,7 +32,8 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
   };
   // Comment line every 15 s keeps proxies from closing a quiet stream during long model calls.
   const beat = setInterval(() => open && writer.write(enc.encode(`: keep-alive\n\n`)).catch(() => (open = false)), 15_000);
-  const done = runAudit(ctx.env, input, send)
+  const ip = ctx.request.headers.get("cf-connecting-ip");
+  const done = runAudit(ctx.env, input, send, { admit: () => admitVisitor(ctx.env, ip) })
     .catch((e) => send({ type: "fatal", message: `Audit crashed: ${(e as Error).message}` }))
     .finally(async () => {
       clearInterval(beat);

@@ -43,3 +43,11 @@ describe("numbersIn / normalize", () => {
     expect(normalize("It’s “fine” — really")).toBe(`it's "fine" - really`);
   });
 });
+
+describe("groundQuote order", () => {
+  it("rejects the right words in the wrong order", () => {
+    const src = "Teams must submit a public repository and a demo video before the deadline closes on Friday.";
+    expect(groundQuote("Teams must submit a public repository and a demo video before the deadline", src)).toBe("exact");
+    expect(groundQuote("before the deadline closes a demo video and a public repository teams must submit", src)).toBeNull();
+  });
+});

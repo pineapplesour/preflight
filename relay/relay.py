@@ -64,7 +64,8 @@ class H(BaseHTTPRequestHandler):
         now = time.time()
         with _lock:
             c = _cache.get(target + "|" + accept)
-            if c and now - c[0] < CACHE_TTL:
+            # GitHub facts change with every push; keep them for a minute only.
+            if c and now - c[0] < (60 if "api.github.com" in target else CACHE_TTL):
                 return self.reply(200, c[1])
             _hits[:] = [t for t in _hits if now - t < 60]
             if len(_hits) >= RATE:

@@ -64,8 +64,8 @@ const tokens = (s: string) => normalize(s).split(/[\s/]+/).filter((t) => t.lengt
 
 /**
  * Is `quote` present in `source`? "exact" after normalization; "fuzzy" when a
- * window of the source covers >= 85% of the quote's tokens in order-agnostic
- * fashion (models drop a word or merge a list item); otherwise null.
+ * window of the source holds >= 85% of the quote's tokens and >= 80% of them in
+ * the same order (models drop a word or merge a list item); otherwise null.
  */
 export function groundQuote(quote: string, source: string): "exact" | "fuzzy" | null {
   const q = normalize(quote);
@@ -81,7 +81,6 @@ export function groundQuote(quote: string, source: string): "exact" | "fuzzy" | 
   const win = Math.ceil(qt.length * 1.6);
   const have = new Map<string, number>();
   let hit = 0;
-  let best = 0;
   for (let j = 0; j < st.length; j++) {
     const t = st[j];
     const c = (have.get(t) ?? 0) + 1;
@@ -93,10 +92,21 @@ export function groundQuote(quote: string, source: string): "exact" | "fuzzy" | 
       if (oc <= (want.get(o) ?? 0)) hit--;
       have.set(o, oc - 1);
     }
-    if (hit > best) best = hit;
-    if (best === qt.length) break;
+    // A window that holds enough of the quote's words must also hold them in order.
+    if (hit / qt.length >= 0.85 && lcs(qt, st.slice(Math.max(0, j - win + 1), j + 1)) / qt.length >= 0.8) return "fuzzy";
   }
-  return best / qt.length >= 0.85 ? "fuzzy" : null;
+  return null;
+}
+
+/** Longest common subsequence length of two token lists. */
+function lcs(a: string[], b: string[]): number {
+  let prev = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Array(b.length + 1).fill(0);
+    for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    prev = cur;
+  }
+  return prev[b.length];
 }
 
 /** Numbers that literally appear in a quote ("3 minutes", "up to 4 members"). */
