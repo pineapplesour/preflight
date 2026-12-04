@@ -30,7 +30,9 @@ export function makeJudgeTools(repo: RepoFacts | null, site: SiteFacts | null): 
   if (!files.length && !origin) return null;
   const catalog = [
     files.length ? `- repo_file: arg = a path from this list (${files.length > CATALOG_FILES ? `first ${CATALOG_FILES} of ${files.length}` : files.length} files):\n  ${files.slice(0, CATALOG_FILES).join(", ")}` : "",
-    origin ? `- site_path: arg = a path on ${origin}, e.g. "/about" or "/agent.json"` : "",
+    origin
+      ? `- site_path: arg = a path on ${origin}${site?.paths?.length ? `. The home page links to: ${site.paths.slice(0, 40).join(", ")}` : `, e.g. "/about"`}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");

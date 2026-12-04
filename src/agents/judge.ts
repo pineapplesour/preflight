@@ -38,7 +38,7 @@ For each requirement return one verdict:
 - pass: the evidence clearly shows it is met
 - fail: the evidence clearly shows it is not met, or something required is absent from everywhere it should be
 - warn: partly met, or likely to be questioned by a judge
-- manual: it is about people, intent or anything not in the evidence
+- manual: it is about people, intent or anything not in the evidence. Also manual for a conditional rule ("if you use X, ...") unless the evidence shows the condition applies.
 - need_more: you could decide it after reading one specific file in the repository or one page on the live site (only if TOOLS are listed). Prefer need_more over fail or manual when the requirement names a file, path, endpoint or document that the repository list contains or that would live on the site; add the matching entry to "requests".
 
 Rules for every verdict except manual and need_more:

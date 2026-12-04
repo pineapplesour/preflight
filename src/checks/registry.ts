@@ -66,10 +66,13 @@ export const CHECKERS: Partial<Record<Topic, Checker>> = {
     return r("warn", "No credits / third-party section was found.", ["E-readme"], "Add a 'Credits' section listing libraries, APIs, models and assets you used.");
   },
 
-  demo_video(_q, f) {
+  demo_video(q, f) {
     const v = f.video;
+    // Rules about what the video must contain (who speaks, what it shows) are not decided by "it plays".
+    const aboutContent = /explain|narrat|voice|speak|show(s|ing)?\b|demonstrat|not (be )?ai|ai[- ]generated|face|walk ?through of/i.test(`${q.text} ${q.quote}`);
     if (!v) return r("fail", "No demo video link was found.", f.project ? ["E-devpost"] : [], "Upload the walkthrough (YouTube public or unlisted) and add the link.");
     if (!v.reachable) return r("fail", `The video cannot be watched: ${v.note ?? `HTTP ${v.status}`}.`, ["E-video"], "Set the video to Public or Unlisted.");
+    if (aboutContent) return null;
     return r("pass", `Video "${v.title ?? v.url}" is publicly viewable.`, ["E-video"]);
   },
 

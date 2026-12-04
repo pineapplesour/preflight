@@ -64,3 +64,19 @@ describe("rate limit", () => {
     expect([...store.keys()].some((k) => k.includes("203.0.113.9"))).toBe(false);
   });
 });
+
+import { sameOriginPaths } from "../src/tools/media";
+import { CHECKERS } from "../src/checks/registry";
+
+describe("r03 fixes", () => {
+  it("lists same-origin linked paths only", () => {
+    const html = `<a href="/yakguk.network.json">net</a><script src="/runtime.js"></script><a href="https://other.dev/x">x</a><a href="/">home</a><a href="#top">t</a>`;
+    expect(sameOriginPaths(html, "https://yakguk.dev/")).toEqual(["/yakguk.network.json", "/runtime.js"]);
+  });
+  it("leaves rules about video content to the judge", () => {
+    const f: any = { video: { reachable: true, url: "https://youtu.be/x", title: "demo" } };
+    const q: any = { id: "R8", text: "Video must include the Entrant explaining the Project (not AI generated)", quote: "must include the Entrant explaining the Project" };
+    expect(CHECKERS.demo_video!(q, f)).toBeNull();
+    expect(CHECKERS.demo_video!({ ...q, text: "Include a demo video", quote: "Include a demo video link" }, f)?.verdict).toBe("pass");
+  });
+});

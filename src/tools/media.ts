@@ -19,6 +19,8 @@ export interface SiteFacts {
   placeholder: string | null;
   /** First visible text of the page, so the judge can see what the demo actually shows. */
   excerpt: string;
+  /** Same-origin paths the home page links to (so the judge can ask for the right one). */
+  paths?: string[];
 }
 
 const PLACEHOLDER_TITLES = /^(vite \+ (react|vue|ts)|react app|create next app|welcome to nginx!?|index of \/|document|my app|untitled)$/i;
@@ -50,6 +52,7 @@ export async function probeSite(url: string): Promise<SiteFacts> {
     error: r.error ?? null,
     placeholder,
     excerpt: bodyText.slice(0, 1500),
+    paths: sameOriginPaths(r.text, r.url || url),
   };
 }
 
@@ -139,4 +142,26 @@ export async function probeVideo(url: string, fetchPage: PageFetch): Promise<Vid
   facts.title = r.text.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() ?? null;
   facts.note = "length unknown for this video host";
   return facts;
+}
+
+/** Paths on the same origin that the page links to via href/src, without query, at most 40. */
+export function sameOriginPaths(html: string, base: string): string[] {
+  let origin: string;
+  try {
+    origin = new URL(base).origin;
+  } catch {
+    return [];
+  }
+  const out = new Set<string>();
+  for (const m of html.matchAll(/\b(?:href|src)\s*=\s*["']([^"'#]+)["']/gi)) {
+    try {
+      const u = new URL(m[1], base);
+      if (u.origin !== origin || u.pathname === "/") continue;
+      out.add(u.pathname);
+    } catch {
+      /* ignore malformed links */
+    }
+    if (out.size >= 40) break;
+  }
+  return [...out];
 }
