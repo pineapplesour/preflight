@@ -1,0 +1,28 @@
+# First 25 projects listed on https://treehacks-2025.devpost.com/project-gallery (page 1), fetched 2026-12-05.
+https://devpost.com/software/code-insight
+https://devpost.com/software/treetrash
+https://devpost.com/software/tumor-invasion-kinetics-gui
+https://devpost.com/software/cyberdrive
+https://devpost.com/software/horizonx
+https://devpost.com/software/portable-braille-cdq8v5
+https://devpost.com/software/mindcontrolpc-control-computer-with-brainwaves
+https://devpost.com/software/project-avia-autonomous-vigilance-insights-for-aviation
+https://devpost.com/software/wingnote
+https://devpost.com/software/jarvis-mhfy78
+https://devpost.com/software/edith-bvh014
+https://devpost.com/software/the-anachronist
+https://devpost.com/software/factchex
+https://devpost.com/software/ecobite-qcujae
+https://devpost.com/software/vigilante-xkf7s9
+https://devpost.com/software/pushpa-pyro-uav-system-for-high-risk-patrol-and-alerting
+https://devpost.com/software/readable-ai-braille-printer
+https://devpost.com/software/beef-xk5pif
+https://devpost.com/software/survivex
+https://devpost.com/software/supernova-p1tum5
+https://devpost.com/software/lemon-7gn5hq
+https://devpost.com/software/pulse-ai-0oafm5
+https://devpost.com/software/codefusion-v9eq2x
+https://devpost.com/software/moodmap-ai
+https://devpost.com/software/agentzero
+# Known problem entry from a past Nebius x NVIDIA hackathon (missing repo, channel link as video).
+https://devpost.com/software/opsshield-ai

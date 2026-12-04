@@ -108,11 +108,25 @@ Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three
 - organizer screening skips the coach and runs two projects at a time;
 - when the quota is exhausted the app still works: keyword rule extraction, deterministic checks, and "check by hand" for the rest.
 
+## Does it measure facts correctly?
+
+`bench/facts.ts` runs Preflight's own collectors (Devpost parser, link classifier, GitHub collector, site and video probes) on 26 real Devpost projects (the first 25 of the TreeHacks 2025 gallery plus one known problem entry) and compares each fact with an independent tool: `gh api` for the repository, `curl` for the site, `yt-dlp` for the video. No model calls. Latest run, from [`bench/RESULTS.md`](bench/RESULTS.md):
+
+| Fact | Agree | Checked | Reference true / false |
+| --- | --- | --- | --- |
+| repo reachable | 26 | 26 | 23 / 3 |
+| license present | 23 | 23 | 1 / 22 |
+| video viewable | 24 | 24 | 23 / 1 |
+| video length (s, within 1 s) | 21 | 21 | - |
+| site answers 2xx | 7 | 7 | 4 / 3 |
+
+Its first run crashed on a repository whose file tree is larger than the response cap; the collector now falls back to the root listing (covered by a unit test). Limits: this measures the evidence the checkers rely on, not the model-judged items, and the sample is small and from one event.
+
 ## Run it locally
 
 ```bash
 npm install
-npm test            # 55 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
+npm test            # 56 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
 npm run typecheck
 npx wrangler login  # Workers AI needs a Cloudflare account, even locally
 npm run dev         # http://localhost:8788
@@ -142,6 +156,7 @@ src/core/           llm client, validation, http with timeouts + SSRF guard, KV 
 public/             UI (vanilla JS, no build step)
 relay/              allowlisted fetch relay (Python stdlib + curl)
 ci/, action.yml     GitHub Action: run Preflight from CI
+bench/              fact-accuracy benchmark against gh / curl / yt-dlp
 test/               vitest, with saved Devpost pages as fixtures
 ```
 
