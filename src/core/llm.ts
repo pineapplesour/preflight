@@ -101,6 +101,7 @@ export async function callJson<T>(env: Env, call: JsonCall<T>, log: LlmCallRecor
             messages,
             response_format: { type: "json_schema", json_schema: call.schema },
             max_tokens: call.maxTokens ?? 2500,
+            temperature: 0.1,
             reasoning_effort: "low",
           } as any),
           call.timeoutMs ?? 45_000,

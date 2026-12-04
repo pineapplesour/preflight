@@ -15,7 +15,7 @@ For each requirement decide:
 - fail: the evidence clearly shows it is not met
 - warn: partly met or likely to be questioned by a judge
 - manual: the evidence cannot decide it (e.g. it is about people, intent, or something not collected)
-Rules: cite evidence ids that support the verdict (only ids from the list). Every verdict except manual MUST list at least one evidence id. When the verdict is based on something being absent, list the evidence items you searched (for example E-devpost and E-readme). Uncited verdicts are discarded. Do not assume facts not in the evidence. Keep reason under 200 characters and give one concrete fix when the verdict is not pass. JSON only.`;
+Rules: cite evidence ids that support the verdict (only ids from the list). Every verdict except manual MUST list at least one evidence id. When the verdict is based on something being absent, list the evidence items you searched (for example E-devpost and E-readme). Uncited verdicts are discarded. Do not assume facts not in the evidence. Requirements about the act of submitting (publishing on Devpost, filling in the submission form, deadlines) are "manual" unless a Devpost project page is in the evidence. Keep reason under 200 characters and give one concrete fix when the verdict is not pass. JSON only.`;
 
 const SCHEMA = {
   type: "object",

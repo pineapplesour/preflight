@@ -2,6 +2,7 @@
 // to raw.githubusercontent.com (no API quota) when the API rate-limits us.
 
 import { fetchText } from "../core/http";
+import type { PageFetch } from "./fetcher";
 
 export interface RepoFacts {
   owner: string;
@@ -48,7 +49,9 @@ function apiHeaders(token?: string): Record<string, string> {
 
 const isRateLimited = (status: number, text: string) => (status === 403 || status === 429) && /rate limit/i.test(text);
 
-export async function collectRepo(url: string, token?: string): Promise<RepoFacts> {
+export async function collectRepo(url: string, fetchPage: PageFetch, token?: string): Promise<RepoFacts> {
+  // With a token we have our own quota; without one, blocked calls go through the relay.
+  const api_ = (u: string, o: Parameters<PageFetch>[1]) => (token ? fetchText(u, o) : fetchPage(u, o));
   const id = parseRepoUrl(url);
   if (!id) throw new Error(`not a GitHub repository URL: ${url}`);
   const facts: RepoFacts = {
@@ -76,7 +79,7 @@ export async function collectRepo(url: string, token?: string): Promise<RepoFact
   const api = `https://api.github.com/repos/${id.owner}/${id.name}`;
   const h = apiHeaders(token);
 
-  const meta = await fetchText(api, { headers: h, timeoutMs: 8000 });
+  const meta = await api_(api, { headers: h, timeoutMs: 8000 });
   facts.status = meta.status;
   if (isRateLimited(meta.status, meta.text)) {
     facts.degraded = "GitHub API rate limit reached; used raw file fallback";
@@ -105,9 +108,9 @@ export async function collectRepo(url: string, token?: string): Promise<RepoFact
 
   const branch = facts.defaultBranch ?? "HEAD";
   const [tree, readme, commits] = await Promise.all([
-    fetchText(`${api}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers: h, timeoutMs: 8000 }),
-    fetchText(`${api}/readme`, { headers: { ...h, accept: "application/vnd.github.raw" }, timeoutMs: 8000, maxBytes: 200_000 }),
-    fetchText(`${api}/commits?per_page=1&sha=${encodeURIComponent(branch)}`, { headers: h, timeoutMs: 8000 }),
+    api_(`${api}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers: h, timeoutMs: 8000 }),
+    api_(`${api}/readme`, { headers: { ...h, accept: "application/vnd.github.raw" }, timeoutMs: 8000, maxBytes: 200_000 }),
+    api_(`${api}/commits?per_page=1&sha=${encodeURIComponent(branch)}`, { headers: h, timeoutMs: 8000 }),
   ]);
 
   if (tree.ok) {
@@ -125,7 +128,7 @@ export async function collectRepo(url: string, token?: string): Promise<RepoFact
     const last = lastPageFromLink(commits.headers?.get("link") ?? null);
     facts.commitCount = last ?? (Array.isArray(list) ? list.length : null);
     if (last && last > 1) {
-      const first = await fetchText(`${api}/commits?per_page=1&page=${last}&sha=${encodeURIComponent(branch)}`, { headers: h, timeoutMs: 8000 });
+      const first = await api_(`${api}/commits?per_page=1&page=${last}&sha=${encodeURIComponent(branch)}`, { headers: h, timeoutMs: 8000 });
       if (first.ok) facts.firstCommitAt = JSON.parse(first.text)?.[0]?.commit?.committer?.date ?? null;
     } else {
       facts.firstCommitAt = facts.lastCommitAt;

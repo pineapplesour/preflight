@@ -20,11 +20,11 @@ import { baselineChecks, runDeterministic } from "./checks/registry";
 export type Emit = (ev: AuditEvent) => void | Promise<void>;
 
 const RULES_TTL = 6 * 3600;
-const REPO_TTL = 10 * 60;
+const REPO_TTL = 60 * 60;
 const REPORT_TTL = 30 * 86400;
 const DEDUPE_TTL = 15 * 60;
 /** Bump when pipeline behaviour changes so stale replays are not served. */
-export const PIPELINE_VERSION = "2026-12-05.3";
+export const PIPELINE_VERSION = "2026-12-05.5";
 
 export class InputError extends Error {}
 
@@ -170,7 +170,7 @@ export async function runAudit(env: Env, input: AuditInput, emitOut: Emit, opts:
           const key = `repo:v1:${repoParsed.owner}/${repoParsed.name}`.toLowerCase();
           const hit = await cacheGet<RepoFacts>(env, key);
           if (hit) return hit;
-          const r = await collectRepo(links.repoUrl!, env.GITHUB_TOKEN);
+          const r = await collectRepo(links.repoUrl!, fetchPage, env.GITHUB_TOKEN);
           if (r.reachable && !r.degraded) await cachePut(env, key, r, REPO_TTL);
           return r;
         },

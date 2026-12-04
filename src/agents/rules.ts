@@ -50,6 +50,7 @@ For every item copy a "quote": a verbatim span (8-45 words) from the page text t
 Include only requirements about the submitted project: what must be submitted, links, code, repository, license, video, deployment, documentation, language, timing of the work, team size, disclosure of third-party code.
 Skip prizes, judges, conduct, eligibility of people (age, student status, country), and IP rights granted to the organizer.
 level = "must" when the page uses must / required / will be disqualified / mandatory; otherwise "should".
+Also count deliverables the page describes participants producing or publishing (e.g. "deploy a working build, record a walkthrough, publish on Devpost", "a live deployment ... carries more weight") as requirements; list each deliverable as its own item with its own quote.
 topic routing. Each topic is an automated check that verifies ONLY what is described; use it only when the requirement asks for exactly that, otherwise use "other":
 - repo_public: a source code repository link must be provided / be public
 - license: the repository must carry an open-source license or LICENSE file
