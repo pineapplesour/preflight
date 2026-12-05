@@ -8,6 +8,14 @@ import type { LlmCallRecord } from "./types";
 // Ordered by quality, then by cost: the fallbacks are 3-20x cheaper per token on the free quota.
 export const DEFAULT_CHAIN = ["@cf/openai/gpt-oss-120b", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-4-scout-17b-16e-instruct"];
 
+/**
+ * Second provider, used only when every Workers AI model above failed (in practice: the free
+ * daily neuron allocation is spent). Gemini's free tier is a separate quota, so an audit still
+ * finishes. Needs the GEMINI_API_KEY secret; without it the chain is Workers AI only.
+ */
+export const GEMINI_CHAIN = ["gemini/gemini-3.5-flash", "gemini/gemini-3.1-flash-lite", "gemini/gemini-2.5-flash"];
+const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+
 export type LlmFailureKind = "quota" | "exhausted";
 
 /** Thrown when no model in the chain produced valid output. Callers must degrade, not crash. */
@@ -50,7 +58,7 @@ export function extractJson(text: string): unknown {
   }
 }
 
-function replyText(out: unknown): { text: string; promptTokens?: number; completionTokens?: number } {
+function replyText(out: unknown): ModelReply {
   const o = out as any;
   if (o?.choices?.[0]?.message) {
     const content = o.choices[0].message.content;
@@ -75,7 +83,68 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 export function modelChain(env: Env): string[] {
   const custom = env.MODEL_CHAIN?.split(",").map((s) => s.trim()).filter(Boolean);
-  return custom?.length ? custom : DEFAULT_CHAIN;
+  const primary = custom?.length ? custom : DEFAULT_CHAIN;
+  const extra = env.GEMINI_API_KEY ? GEMINI_CHAIN.filter((m) => !primary.includes(m)) : [];
+  return [...primary, ...extra];
+}
+
+const isGemini = (model: string) => model.startsWith("gemini/");
+
+interface ModelReply {
+  text: string;
+  promptTokens?: number;
+  completionTokens?: number;
+  /** The model that actually answered, when the provider reports it (Gemini aliases resolve server-side). */
+  servedBy?: string;
+}
+
+/** Same request shape for both providers; JSON mode + schema on each. */
+async function runModel(env: Env, model: string, messages: Msg[], call: JsonCall<unknown>, signal: AbortSignal): Promise<ModelReply> {
+  if (!isGemini(model)) {
+    const out = await env.AI.run(model as any, {
+      messages,
+      response_format: { type: "json_schema", json_schema: call.schema },
+      max_tokens: call.maxTokens ?? 2500,
+      temperature: 0.1,
+      reasoning_effort: "low",
+    } as any);
+    return replyText(out);
+  }
+  const name = model.slice("gemini/".length);
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const body = {
+    systemInstruction: system ? { parts: [{ text: system }] } : undefined,
+    contents: messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+    generationConfig: {
+      temperature: 0.1,
+      // Thinking tokens count against maxOutputTokens on Gemini, so give the budget on top.
+      maxOutputTokens: (call.maxTokens ?? 2500) + 1024,
+      thinkingConfig: { thinkingBudget: 1024 },
+      responseMimeType: "application/json",
+      responseJsonSchema: call.schema,
+    },
+  };
+  const res = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(name)}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY ?? "" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const data = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) {
+    const msg = String(data?.error?.message ?? res.statusText).slice(0, 160);
+    // 429 = this model's free-tier bucket is empty; treat like capacity and move down the chain.
+    throw new Error(`gemini ${res.status}${res.status === 429 ? " rate limit" : ""}: ${msg}`);
+  }
+  const parts = data?.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.filter((p: any) => !p.thought && typeof p.text === "string").map((p: any) => p.text).join("");
+  if (!text) throw new Error(`gemini returned no text (finish: ${data?.candidates?.[0]?.finishReason ?? "none"})`);
+  return {
+    text,
+    promptTokens: data?.usageMetadata?.promptTokenCount,
+    completionTokens: data?.usageMetadata?.candidatesTokenCount,
+    servedBy: data?.modelVersion ? `gemini/${data.modelVersion}` : undefined,
+  };
 }
 
 export async function callJson<T>(env: Env, call: JsonCall<T>, log: LlmCallRecord[]): Promise<{ value: T; model: string }> {
@@ -84,6 +153,12 @@ export async function callJson<T>(env: Env, call: JsonCall<T>, log: LlmCallRecor
   let quotaHit = false;
 
   for (const model of chain) {
+    // Every Workers AI model draws on the same daily allocation: once one reports it spent,
+    // the rest of the Workers AI chain would fail the same way, so go straight to the next provider.
+    if (quotaHit && !isGemini(model)) {
+      log.push({ label: call.label, model, ok: false, ms: 0, attempts: 0, error: "skipped: Workers AI daily quota already spent" });
+      continue;
+    }
     const started = Date.now();
     const messages: Msg[] = [
       { role: "system", content: call.system },
@@ -92,25 +167,20 @@ export async function callJson<T>(env: Env, call: JsonCall<T>, log: LlmCallRecor
     let attempts = 0;
     let lastError = "";
     let usage: { p?: number; c?: number } = {};
+    let servedBy: string | undefined;
     // Two tries per model: the original, then one repair turn if the JSON was bad.
     while (attempts < 2) {
       attempts++;
       let text = "";
       try {
-        const out = await withTimeout(
-          env.AI.run(model as any, {
-            messages,
-            response_format: { type: "json_schema", json_schema: call.schema },
-            max_tokens: call.maxTokens ?? 2500,
-            temperature: 0.1,
-            reasoning_effort: "low",
-          } as any),
-          call.timeoutMs ?? 45_000,
-          `${model}`,
-        );
-        const r = replyText(out);
+        const ctl = new AbortController();
+        const r = await withTimeout(runModel(env, model, messages, call as JsonCall<unknown>, ctl.signal), call.timeoutMs ?? 45_000, `${model}`).catch((e) => {
+          ctl.abort();
+          throw e;
+        });
         text = r.text;
         usage = { p: r.promptTokens, c: r.completionTokens };
+        servedBy = r.servedBy;
       } catch (e) {
         lastError = (e as Error).message;
         const kind = classifyAiError(lastError);
@@ -120,8 +190,10 @@ export async function callJson<T>(env: Env, call: JsonCall<T>, log: LlmCallRecor
       }
       try {
         const value = call.parse(extractJson(text));
-        log.push({ label: call.label, model, ok: true, ms: Date.now() - started, attempts, promptTokens: usage.p, completionTokens: usage.c });
-        return { value, model };
+        // Record the model that really answered (Gemini resolves aliases server-side), so reports stay honest.
+        const used = servedBy ?? model;
+        log.push({ label: call.label, model: used, ok: true, ms: Date.now() - started, attempts, promptTokens: usage.p, completionTokens: usage.c });
+        return { value, model: used };
       } catch (e) {
         lastError = `invalid output: ${(e as Error).message}`;
         messages.push({ role: "assistant", content: text.slice(0, 6000) });

@@ -10,4 +10,6 @@ export interface Env {
   /** Allowlisted fetch relay for hosts that block Workers egress (secret, not in the repo). */
   RELAY_URL?: string;
   RELAY_TOKEN?: string;
+  /** Optional Gemini API key (secret). Enables the free-tier Gemini fallback after the Workers AI chain. */
+  GEMINI_API_KEY?: string;
 }

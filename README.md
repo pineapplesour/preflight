@@ -76,7 +76,7 @@ flowchart TD
 | Stage | File | On failure |
 | --- | --- | --- |
 | Orchestrator, input validation, streaming | `src/orchestrator.ts`, `functions/api/audit.ts` | each stage reports `error` and the run continues |
-| Model calls | `src/core/llm.ts` | timeout, one JSON repair turn, then the next model in `gpt-oss-120b → gpt-oss-20b → llama-4-scout` |
+| Model calls | `src/core/llm.ts` | timeout, one JSON repair turn, then the next model in `gpt-oss-120b → gpt-oss-20b → llama-4-scout`; Workers AI first, Gemini free tier as fallback when the daily quota is used up (`gemini-3.5-flash → gemini-3.1-flash-lite → gemini-2.5-flash`). Each report lists the model that actually answered every call |
 | Rules agent | `src/agents/rules.ts` | keyword extractor (still quote-grounded), or pasted rules text |
 | Repo collector | `src/tools/github.ts` | `raw.githubusercontent.com` fallback on rate limit |
 | Site / video probes | `src/tools/media.ts` | verdict `unknown` with the reason |
@@ -100,7 +100,7 @@ More detail, including the stage contracts and security notes: [architecture pag
 
 ### Cost and limits
 
-Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three or four model calls (rules, judge round 1, optional round 2, coach; about 9-12k tokens, roughly 300-350 of the 10,000 free daily "neurons"), so the free tier covers about 30 fresh audits a day. To stay inside the daily quota:
+Runs on Cloudflare Pages Functions + Workers AI free tier. A full audit is three or four model calls (rules, judge round 1, optional round 2, coach; about 9-12k tokens). Measured on the live site, one audit with `gpt-oss-120b` costs about 1,000 of the 10,000 free daily "neurons", so Workers AI alone covers about 10 fresh audits a day. When that allocation is spent, the chain falls through to the Gemini API free tier (a separate quota, key held as a server-side secret); the report's usage table shows which model answered. To stay inside the daily quotas:
 
 - rules are cached per event for 6 hours; repository facts for 1 hour, keyed by the repository's last push time, so a new push is seen at once (Workers KV);
 - each visitor can start 15 fresh audits per hour (hashed IP, KV counter); replays and permalinks are free;
@@ -126,7 +126,7 @@ Its first run crashed on a repository whose file tree is larger than the respons
 
 ```bash
 npm install
-npm test            # 56 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
+npm test            # 59 unit tests: parsers, grounding, checkers, judge validators, tools, SSRF guard
 npm run typecheck
 npx wrangler login  # Workers AI needs a Cloudflare account, even locally
 npm run dev         # http://localhost:8788
@@ -137,6 +137,7 @@ Optional secrets (`wrangler pages secret put NAME`):
 | Name | Purpose |
 | --- | --- |
 | `GITHUB_TOKEN` | read-only token, raises GitHub API limits |
+| `GEMINI_API_KEY` | Gemini API key for the fallback after Workers AI (free tier is enough) |
 | `RELAY_URL`, `RELAY_TOKEN` | the fetch relay for hosts that block Workers |
 | `MODEL_CHAIN` | override the model order, comma-separated |
 
@@ -173,7 +174,7 @@ test/               vitest, with saved Devpost pages as fixtures
 
 Built during the Zyrelyx Global AI Hackathon (Dec 1-7, 2026). All code in this repository was written for this event.
 
-- Models: OpenAI `gpt-oss-120b` and `gpt-oss-20b`, Meta `llama-4-scout-17b-16e-instruct`, served by Cloudflare Workers AI
+- Models: OpenAI `gpt-oss-120b` and `gpt-oss-20b`, Meta `llama-4-scout-17b-16e-instruct`, served by Cloudflare Workers AI; Google Gemini (`gemini-3.5-flash`, `gemini-3.1-flash-lite`, `gemini-2.5-flash`) as the fallback provider
 - Platform: Cloudflare Pages Functions, Workers KV, Cloudflare Tunnel (relay)
 - Dev tools: TypeScript, Vitest, Wrangler
 - Font: Pretendard (SIL Open Font License), loaded from jsDelivr
