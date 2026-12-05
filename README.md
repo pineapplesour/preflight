@@ -2,7 +2,7 @@
 
 **Check a hackathon submission against the event's actual rules, before you hit Submit.**
 
-Live: **https://preflight-audit.pages.dev** · Organizer screening: https://preflight-audit.pages.dev/screen.html · How it works: https://preflight-audit.pages.dev/architecture.html
+Live: **https://preflight-audit.pages.dev** · Organizer screening: https://preflight-audit.pages.dev/screen.html · How it works: https://preflight-audit.pages.dev/architecture.html · Walkthrough video (2:30): https://youtu.be/9ewFT7UpZRk
 
 Preflight is a multi-agent auditor. Give it a Devpost project URL (or a hackathon URL plus your repo, live demo and video). It reads the hackathon's own rules page, turns it into a checklist where every item quotes the rule, inspects your repository, deployment and video, and tells you what a judge will flag. Every verdict links the rule it comes from and the evidence it was decided on.
 
